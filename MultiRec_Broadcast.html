@@ -1,0 +1,1282 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MultiRec Broadcast</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+<style>
+:root {
+  --bg:#0d0f14; --bg2:#151820; --bg3:#1c2030; --bg4:#242840;
+  --border:#2a2f45; --border2:#363d5a;
+  --text:#e8eaf0; --text2:#8890aa; --text3:#555e7a;
+  --accent:#4f7cff; --accent2:#2d56d4;
+  --green:#2ecc71; --green2:#1a7a44;
+  --red:#e74c3c; --red2:#8b2020;
+  --amber:#f39c12; --amber2:#7a4e06;
+  --purple:#9b59b6; --teal:#1abc9c; --pink:#e91e8c;
+  --font:'Segoe UI',system-ui,sans-serif;
+  --mono:'Consolas','Courier New',monospace;
+  --r:8px; --r2:12px;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;}
+.app-header{background:var(--bg2);border-bottom:1px solid var(--border);padding:0 24px;height:56px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;}
+.logo{display:flex;align-items:center;gap:10px;}
+.logo-icon{width:32px;height:32px;background:var(--accent);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px;}
+.logo-text{font-size:18px;font-weight:700;letter-spacing:-0.5px;}
+.logo-text span{color:var(--accent);}
+.tabs{display:flex;gap:2px;background:var(--bg);padding:8px 24px 0;border-bottom:1px solid var(--border);}
+.tab{padding:8px 18px;font-size:13px;font-weight:500;color:var(--text2);border-radius:6px 6px 0 0;cursor:pointer;border:1px solid transparent;border-bottom:none;transition:all .15s;background:none;}
+.tab:hover{color:var(--text);background:var(--bg3);}
+.tab.active{color:var(--text);background:var(--bg2);border-color:var(--border);}
+.main{padding:20px 24px;max-width:1400px;margin:0 auto;}
+.page{display:none;} .page.active{display:block;}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:var(--r);font-size:13px;font-weight:500;cursor:pointer;border:none;transition:all .15s;}
+.btn-primary{background:var(--accent);color:#fff;} .btn-primary:hover{background:var(--accent2);}
+.btn-success{background:var(--green2);color:var(--green);border:1px solid var(--green2);} .btn-success:hover{background:var(--green);color:#000;}
+.btn-danger{background:var(--red2);color:var(--red);border:1px solid var(--red2);} .btn-danger:hover{background:var(--red);color:#fff;}
+.btn-ghost{background:var(--bg3);color:var(--text2);border:1px solid var(--border);} .btn-ghost:hover{color:var(--text);border-color:var(--border2);}
+.btn-sm{padding:4px 10px;font-size:12px;} .btn:disabled{opacity:.4;cursor:not-allowed;}
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r2);padding:16px;margin-bottom:16px;}
+.recorders-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:16px;}
+.rec-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r2);overflow:hidden;transition:border-color .2s;}
+.rec-card.recording{border-color:var(--red);} .rec-card.scheduled{border-color:var(--amber);}
+.rec-header{display:flex;align-items:center;gap:12px;padding:14px 16px;background:var(--bg3);border-bottom:1px solid var(--border);}
+.rec-avatar{width:40px;height:40px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;background:var(--bg4);border:1px solid var(--border2);overflow:hidden;}
+.rec-avatar img{width:100%;height:100%;object-fit:cover;}
+.rec-info{flex:1;min-width:0;}
+.rec-name{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.rec-src{font-size:11px;color:var(--text3);margin-top:2px;}
+.status-badge{font-size:10px;font-weight:700;letter-spacing:.5px;padding:3px 8px;border-radius:4px;text-transform:uppercase;}
+.s-idle{background:var(--bg4);color:var(--text3);}
+.s-recording{background:rgba(231,76,60,.2);color:var(--red);animation:pulse 1s infinite;}
+.s-scheduled{background:rgba(243,156,18,.2);color:var(--amber);}
+.s-paused{background:rgba(79,124,255,.2);color:var(--accent);}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+.vu-wrap{padding:12px 16px;background:var(--bg);}
+.vu-label{font-size:10px;color:var(--text3);margin-bottom:6px;display:flex;justify-content:space-between;}
+.vu-bars{display:flex;gap:2px;height:20px;align-items:flex-end;}
+.vu-bar{flex:1;border-radius:2px 2px 0 0;transition:height .05s;min-height:2px;}
+.sil-strip{height:3px;background:var(--bg4);margin:0 16px;border-radius:2px;overflow:hidden;}
+.sil-fill{height:100%;background:var(--green);transition:width .1s,background .1s;border-radius:2px;}
+.rec-body{padding:12px 16px;}
+.rec-meta{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;}
+.rec-meta-item{font-size:11px;color:var(--text3);}
+.rec-meta-item strong{display:block;font-size:13px;color:var(--text);font-weight:500;}
+.rec-timer{font-family:var(--mono);font-size:22px;font-weight:700;color:var(--text);letter-spacing:2px;text-align:center;padding:8px 0;}
+.rec-timer.running{color:var(--red);}
+.rec-actions{display:flex;gap:6px;flex-wrap:wrap;}
+.ev-log{background:var(--bg);border:1px solid var(--border);border-radius:var(--r);max-height:100px;overflow-y:auto;padding:6px;margin-top:10px;font-size:11px;font-family:var(--mono);}
+.ev-row{padding:2px 4px;color:var(--text2);border-radius:3px;}
+.ev-row:hover{background:var(--bg3);}
+.ev-t{color:var(--text3);margin-right:6px;}
+.ev-c{font-weight:600;margin-right:6px;}
+.ec-SILENCE{color:var(--amber);} .ec-MUSIC{color:var(--teal);} .ec-TALK{color:var(--accent);}
+.ec-BREAK{color:var(--pink);} .ec-JINGLE{color:var(--purple);} .ec-START{color:var(--green);} .ec-STOP{color:var(--red);}
+label{font-size:12px;color:var(--text2);display:block;margin-bottom:4px;}
+input,select,textarea{background:var(--bg3);border:1px solid var(--border);color:var(--text);border-radius:var(--r);padding:8px 10px;font-size:13px;width:100%;font-family:var(--font);transition:border-color .15s;}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);}
+.form-row{margin-bottom:14px;}
+.fg2{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+.fg3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;}
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:200;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .2s;}
+.modal-bg.open{opacity:1;pointer-events:all;}
+.modal{background:var(--bg2);border:1px solid var(--border2);border-radius:16px;padding:24px;width:560px;max-width:95vw;max-height:90vh;overflow-y:auto;transform:translateY(10px);transition:transform .2s;}
+.modal-bg.open .modal{transform:translateY(0);}
+.modal-title{font-size:17px;font-weight:700;margin-bottom:20px;}
+.modal-footer{display:flex;gap:8px;justify-content:flex-end;margin-top:20px;padding-top:16px;border-top:1px solid var(--border);}
+.q-opts{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px;}
+.q-opt{padding:4px 10px;border-radius:5px;font-size:11px;font-weight:600;cursor:pointer;border:1px solid var(--border);color:var(--text2);background:var(--bg3);transition:all .1s;}
+.q-opt:hover{border-color:var(--border2);color:var(--text);}
+.q-opt.sel{background:var(--accent);color:#fff;border-color:var(--accent);}
+.day-picker{display:flex;gap:4px;margin-top:4px;}
+.day-btn{width:34px;height:34px;border-radius:50%;font-size:11px;font-weight:700;cursor:pointer;border:1px solid var(--border);background:var(--bg3);color:var(--text2);display:flex;align-items:center;justify-content:center;transition:all .1s;}
+.day-btn.on{background:var(--accent);color:#fff;border-color:var(--accent);}
+.kw-list{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;}
+.kw-tag{padding:3px 8px;border-radius:4px;font-size:11px;font-weight:500;display:flex;align-items:center;gap:4px;}
+.kw-music{background:rgba(26,188,156,.15);color:var(--teal);border:1px solid rgba(26,188,156,.3);}
+.kw-talk{background:rgba(79,124,255,.15);color:var(--accent);border:1px solid rgba(79,124,255,.3);}
+.kw-break{background:rgba(233,30,140,.15);color:var(--pink);border:1px solid rgba(233,30,140,.3);}
+.rm{cursor:pointer;opacity:.6;} .rm:hover{opacity:1;}
+.jingle-item{display:flex;align-items:center;gap:10px;padding:8px 10px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);margin-bottom:6px;}
+.jingle-info{flex:1;min-width:0;}
+.jingle-name{font-size:13px;font-weight:500;}
+.jingle-meta{font-size:11px;color:var(--text3);}
+.report-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;flex-wrap:wrap;gap:10px;}
+.report-filters{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+.tbl{width:100%;border-collapse:collapse;font-size:12px;}
+.tbl th{background:var(--bg3);padding:8px 12px;text-align:left;font-size:11px;font-weight:600;color:var(--text2);border-bottom:1px solid var(--border);position:sticky;top:0;}
+.tbl td{padding:7px 12px;border-bottom:1px solid var(--border);color:var(--text);}
+.tbl tr:hover td{background:var(--bg3);}
+.et-badge{padding:2px 7px;border-radius:4px;font-size:10px;font-weight:700;text-transform:uppercase;}
+.et-SILENCE{background:rgba(243,156,18,.15);color:var(--amber);}
+.et-MUSIC{background:rgba(26,188,156,.15);color:var(--teal);}
+.et-TALK{background:rgba(79,124,255,.15);color:var(--accent);}
+.et-BREAK{background:rgba(233,30,140,.15);color:var(--pink);}
+.et-JINGLE{background:rgba(155,89,182,.15);color:var(--purple);}
+.et-START{background:rgba(46,204,113,.15);color:var(--green);}
+.et-STOP{background:rgba(231,76,60,.15);color:var(--red);}
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:20px;}
+.stat-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r2);padding:14px;}
+.stat-lbl{font-size:11px;color:var(--text3);margin-bottom:6px;}
+.stat-val{font-size:22px;font-weight:700;}
+.stat-sub{font-size:11px;color:var(--text2);margin-top:3px;}
+.set-section{margin-bottom:24px;}
+.set-title{font-size:13px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--border);}
+::-webkit-scrollbar{width:5px;height:5px;} ::-webkit-scrollbar-track{background:var(--bg);} ::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px;}
+.toast-wrap{position:fixed;bottom:20px;right:20px;z-index:999;display:flex;flex-direction:column;gap:6px;}
+.toast{background:var(--bg2);border:1px solid var(--border2);border-radius:var(--r);padding:10px 16px;font-size:13px;display:flex;align-items:center;gap:8px;animation:slideIn .2s ease;max-width:320px;}
+.toast.success{border-left:3px solid var(--green);} .toast.error{border-left:3px solid var(--red);} .toast.info{border-left:3px solid var(--accent);}
+@keyframes slideIn{from{transform:translateX(20px);opacity:0}to{transform:translateX(0);opacity:1}}
+.empty{text-align:center;padding:60px 20px;color:var(--text3);}
+.empty .ico{font-size:48px;margin-bottom:12px;}
+.add-btn{border:2px dashed var(--border2);background:none;border-radius:var(--r2);display:flex;align-items:center;justify-content:center;gap:8px;padding:30px;cursor:pointer;color:var(--text3);font-size:14px;transition:all .2s;width:100%;}
+.add-btn:hover{border-color:var(--accent);color:var(--accent);background:rgba(79,124,255,.05);}
+.file-drop{border:2px dashed var(--border2);border-radius:var(--r);padding:16px;text-align:center;cursor:pointer;transition:all .2s;background:var(--bg3);}
+.file-drop:hover{border-color:var(--accent);}
+.file-drop input[type=file]{display:none;}
+.divider{height:1px;background:var(--border);margin:16px 0;}
+.color-row{display:flex;gap:6px;margin-top:4px;flex-wrap:wrap;}
+.cswatch{width:26px;height:26px;border-radius:50%;cursor:pointer;border:2px solid transparent;transition:border-color .1s;}
+.cswatch.sel{border-color:#fff;}
+input[type=checkbox]{width:16px;height:16px;cursor:pointer;}
+.cb-row{display:flex;align-items:center;gap:8px;cursor:pointer;}
+.cb-row label{cursor:pointer;color:var(--text);margin:0;font-size:13px;}
+input[type=range]{padding:0;height:4px;background:var(--bg4);accent-color:var(--accent);border:none;}
+</style>
+</head>
+<body>
+
+<header class="app-header">
+  <div class="logo">
+    <div class="logo-icon">🎙</div>
+    <div class="logo-text">Multi<span>Rec</span> Broadcast</div>
+  </div>
+  <div style="display:flex;gap:10px;align-items:center;">
+    <span id="ws-status" style="font-size:12px;color:var(--red);cursor:pointer;" onclick="wsConnect()" title="Clicca per riconnettersi">🔴 Server offline</span>
+    <span id="clock" style="font-family:var(--mono);font-size:13px;color:var(--text2);"></span>
+    <button class="btn btn-primary btn-sm" onclick="openAddModal()">+ Nuovo Recorder</button>
+  </div>
+</header>
+
+<div class="tabs">
+  <button class="tab active" id="tab-rec" onclick="showTab('rec')">🎙 Recorders</button>
+  <button class="tab" id="tab-report" onclick="showTab('report')">📊 Report</button>
+  <button class="tab" id="tab-jingles" onclick="showTab('jingles')">🎵 Jingle DB</button>
+  <button class="tab" id="tab-settings" onclick="showTab('settings')">⚙ Impostazioni</button>
+</div>
+
+<div class="main">
+
+<!-- RECORDERS -->
+<div id="page-rec" class="page active">
+  <div class="recorders-grid" id="rec-grid"></div>
+  <div style="margin-top:12px;">
+    <button class="add-btn" onclick="openAddModal()"><span style="font-size:22px;">+</span> Aggiungi Recorder</button>
+  </div>
+</div>
+
+<!-- REPORT -->
+<div id="page-report" class="page">
+  <div class="report-hdr">
+    <div>
+      <div style="font-size:18px;font-weight:700;margin-bottom:4px;">Timeline Report</div>
+      <div style="font-size:12px;color:var(--text3);">Log completo eventi: silenzi, musica, talk, break pubblicitari</div>
+    </div>
+    <div class="report-filters">
+      <select id="f-rec" style="width:180px;" onchange="renderReport()"><option value="">Tutti i recorder</option></select>
+      <select id="f-type" style="width:130px;" onchange="renderReport()">
+        <option value="">Tutti gli eventi</option>
+        <option value="START">Start</option><option value="STOP">Stop</option>
+        <option value="SILENCE">Silenzio</option><option value="MUSIC">Musica</option>
+        <option value="TALK">Talk</option><option value="BREAK">Break Pub.</option><option value="JINGLE">Jingle</option>
+      </select>
+      <button class="btn btn-ghost btn-sm" onclick="exportExcel()">📥 Excel</button>
+      <button class="btn btn-ghost btn-sm" onclick="exportCSV()">📄 CSV</button>
+      <button class="btn btn-ghost btn-sm" onclick="exportPDF()">📋 PDF</button>
+      <button class="btn btn-danger btn-sm" onclick="clearEvents()">🗑 Svuota</button>
+    </div>
+  </div>
+  <div class="stats-grid" id="stats-grid"></div>
+  <div class="card" style="padding:0;overflow:hidden;">
+    <div style="overflow-x:auto;">
+      <table class="tbl">
+        <thead><tr><th>#</th><th>Recorder</th><th>Timestamp</th><th>Evento</th><th>Durata</th><th>Dettaglio</th><th>Conf.</th></tr></thead>
+        <tbody id="tbl-body"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- JINGLES -->
+<div id="page-jingles" class="page">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+    <div>
+      <div style="font-size:18px;font-weight:700;margin-bottom:4px;">Database Jingle</div>
+      <div style="font-size:12px;color:var(--text3);">File audio di riferimento per il riconoscimento automatico nel segnale</div>
+    </div>
+    <button class="btn btn-primary" onclick="openJingleModal()">+ Aggiungi Jingle</button>
+  </div>
+  <div id="jingles-list"></div>
+  <div class="divider"></div>
+  <div class="card">
+    <div style="font-size:14px;font-weight:600;margin-bottom:10px;">📖 Keyword Parser</div>
+    <div style="font-size:12px;color:var(--text2);margin-bottom:12px;">Parole chiave per riconoscimento automatico tipo contenuto</div>
+    <div class="fg3">
+      <div>
+        <label>🎵 MUSICA</label>
+        <div style="display:flex;gap:6px;">
+          <input type="text" id="kw-music-in" placeholder="es: brano, playlist..." style="flex:1;" onkeydown="if(event.key==='Enter')addKw('music')">
+          <button class="btn btn-ghost btn-sm" onclick="addKw('music')">+</button>
+        </div>
+        <div class="kw-list" id="kw-music"></div>
+      </div>
+      <div>
+        <label>🎤 TALK</label>
+        <div style="display:flex;gap:6px;">
+          <input type="text" id="kw-talk-in" placeholder="es: notizie, meteo..." style="flex:1;" onkeydown="if(event.key==='Enter')addKw('talk')">
+          <button class="btn btn-ghost btn-sm" onclick="addKw('talk')">+</button>
+        </div>
+        <div class="kw-list" id="kw-talk"></div>
+      </div>
+      <div>
+        <label>📢 BREAK PUB.</label>
+        <div style="display:flex;gap:6px;">
+          <input type="text" id="kw-break-in" placeholder="es: spot, pubblicità..." style="flex:1;" onkeydown="if(event.key==='Enter')addKw('break')">
+          <button class="btn btn-ghost btn-sm" onclick="addKw('break')">+</button>
+        </div>
+        <div class="kw-list" id="kw-break"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SETTINGS -->
+<div id="page-settings" class="page">
+  <div class="set-section">
+    <div class="set-title">🔊 Qualità Audio Default</div>
+    <div class="fg2">
+      <div class="form-row"><label>Bitrate default</label>
+        <select id="s-bitrate">
+          <option value="32">32 kbps (minima)</option><option value="64">64 kbps</option>
+          <option value="128" selected>128 kbps (media)</option><option value="192">192 kbps</option>
+          <option value="256">256 kbps</option><option value="320">320 kbps (massima MP3)</option>
+          <option value="lossless">Lossless WAV</option>
+        </select>
+      </div>
+      <div class="form-row"><label>Sample rate</label>
+        <select id="s-sr">
+          <option value="22050">22050 Hz</option><option value="44100" selected>44100 Hz (CD)</option>
+          <option value="48000">48000 Hz (broadcast)</option><option value="96000">96000 Hz</option>
+        </select>
+      </div>
+    </div>
+  </div>
+  <div class="set-section">
+    <div class="set-title">🔇 Silence Detector Default</div>
+    <div class="fg3">
+      <div class="form-row"><label>Soglia (dBFS)</label><input type="number" id="s-sth" value="-50" min="-90" max="-10"></div>
+      <div class="form-row"><label>Durata min (sec)</label><input type="number" id="s-sdur" value="3" min="1" max="60"></div>
+      <div class="form-row"><label>Azione</label>
+        <select id="s-sact"><option value="none">Solo log</option><option value="pause">Pausa</option><option value="split">Split file</option></select>
+      </div>
+    </div>
+  </div>
+  <div class="set-section">
+    <div class="set-title">📁 Output</div>
+    <div class="form-row"><label>Percorso cartella</label><input type="text" id="s-path" value="C:\MultiRec\Recordings\"></div>
+    <div class="form-row">
+      <label>Formato nome file</label>
+      <input type="text" id="s-fmt" value="{recorder}_{date}_{time}_{quality}">
+      <div style="font-size:11px;color:var(--text3);margin-top:4px;">Token: {recorder} {date} {time} {quality} {source}</div>
+    </div>
+  </div>
+  <div class="set-section">
+    <div class="set-title">🤖 Analisi AI</div>
+    <div class="cb-row form-row"><input type="checkbox" id="s-ai" checked><label for="s-ai">Abilita trascrizione AI per keyword</label></div>
+    <div class="fg2">
+      <div class="form-row"><label>Intervallo analisi (sec)</label><input type="number" id="s-aiint" value="30" min="10" max="300"></div>
+      <div class="form-row"><label>Confidence minima (%)</label><input type="number" id="s-aiconf" value="70" min="0" max="100"></div>
+    </div>
+  </div>
+  <div class="set-section">
+    <div class="set-title">🖥 Server Backend</div>
+    <div style="background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);padding:14px;font-size:13px;line-height:1.7;">
+      <div style="margin-bottom:8px;">Per usare <strong>Dante, ASIO, WASAPI</strong> e tutte le sorgenti audio di sistema, avvia il server locale:</div>
+      <div style="font-family:var(--mono);background:var(--bg);padding:10px 12px;border-radius:6px;font-size:12px;color:var(--teal);margin-bottom:10px;">
+        pip install websockets sounddevice numpy<br>
+        python multirec_server.py
+      </div>
+      <div style="font-size:12px;color:var(--text2);">Il server gira su <code>ws://localhost:8765</code> e si riconnette automaticamente.<br>
+      Senza server: solo microfoni WDM standard via browser.</div>
+    </div>
+    <div style="margin-top:10px;display:flex;gap:8px;align-items:center;">
+      <span id="ws-status-settings" style="font-size:13px;"></span>
+      <button class="btn btn-ghost btn-sm" onclick="wsConnect();setTimeout(()=>populateDevices(),1000);">🔄 Riconnetti</button>
+    </div>
+  </div>
+  <div style="display:flex;gap:10px;align-items:center;">
+    <button class="btn btn-primary" onclick="saveSettings()">💾 Salva Impostazioni</button>
+    <button class="btn btn-ghost" onclick="resetAll()" style="color:var(--red);border-color:var(--red2);">🗑 Reset completo</button>
+    <span id="last-saved" style="font-size:11px;color:var(--text3);"></span>
+  </div>
+</div>
+
+</div><!-- /main -->
+
+<!-- MODAL RECORDER -->
+<div class="modal-bg" id="modal-rec">
+  <div class="modal">
+    <div class="modal-title" id="modal-rec-title">🎙 Nuovo Recorder</div>
+    <div class="fg2">
+      <div class="form-row"><label>Nome</label><input type="text" id="m-name" placeholder="es: Studio A, Mic 1..."></div>
+      <div class="form-row">
+        <label>Colore</label>
+        <div class="color-row" id="color-picker">
+          <div class="cswatch sel" style="background:#4f7cff" data-c="#4f7cff" onclick="pickColor(this)"></div>
+          <div class="cswatch" style="background:#2ecc71" data-c="#2ecc71" onclick="pickColor(this)"></div>
+          <div class="cswatch" style="background:#e74c3c" data-c="#e74c3c" onclick="pickColor(this)"></div>
+          <div class="cswatch" style="background:#f39c12" data-c="#f39c12" onclick="pickColor(this)"></div>
+          <div class="cswatch" style="background:#9b59b6" data-c="#9b59b6" onclick="pickColor(this)"></div>
+          <div class="cswatch" style="background:#1abc9c" data-c="#1abc9c" onclick="pickColor(this)"></div>
+          <div class="cswatch" style="background:#e91e8c" data-c="#e91e8c" onclick="pickColor(this)"></div>
+          <div class="cswatch" style="background:#ff6b35" data-c="#ff6b35" onclick="pickColor(this)"></div>
+        </div>
+      </div>
+    </div>
+    <div class="form-row">
+      <label>Emoji / Icona</label>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <input type="text" id="m-emoji" value="🎙" style="width:60px;text-align:center;font-size:20px;">
+        <span style="font-size:11px;color:var(--text3);">oppure PNG:</span>
+        <label class="btn btn-ghost btn-sm" style="cursor:pointer;margin:0;">
+          📁 Carica <input type="file" id="m-png" accept="image/*" style="display:none;" onchange="loadPNG(this)">
+        </label>
+        <div id="m-preview" style="width:36px;height:36px;border-radius:6px;border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:18px;background:var(--bg3);">🎙</div>
+      </div>
+    </div>
+    <div class="form-row"><label>Sorgente Audio</label><select id="m-src"><option value="">-- Seleziona --</option></select></div>
+    <div class="form-row">
+      <label>Qualità Registrazione</label>
+      <div class="q-opts" id="q-opts">
+        <div class="q-opt" data-q="32kbps" onclick="pickQ(this)">32 kbps</div>
+        <div class="q-opt" data-q="64kbps" onclick="pickQ(this)">64 kbps</div>
+        <div class="q-opt sel" data-q="128kbps" onclick="pickQ(this)">128 kbps</div>
+        <div class="q-opt" data-q="192kbps" onclick="pickQ(this)">192 kbps</div>
+        <div class="q-opt" data-q="256kbps" onclick="pickQ(this)">256 kbps</div>
+        <div class="q-opt" data-q="320kbps" onclick="pickQ(this)">320 kbps</div>
+        <div class="q-opt" data-q="lossless" onclick="pickQ(this)">WAV</div>
+      </div>
+    </div>
+    <div class="divider"></div>
+    <div style="font-size:13px;font-weight:600;margin-bottom:10px;">📅 Pianificazione</div>
+    <div class="form-row cb-row"><input type="checkbox" id="m-always" onchange="toggleSched(this)"><label for="m-always">Registra sempre</label></div>
+    <div id="sched-fields">
+      <div class="fg2" style="margin-bottom:10px;">
+        <div class="form-row"><label>Ora inizio</label><input type="time" id="m-start" value="06:00"></div>
+        <div class="form-row"><label>Ora fine</label><input type="time" id="m-end" value="23:00"></div>
+      </div>
+      <div class="form-row">
+        <label>Giorni attivi</label>
+        <div class="day-picker" id="day-picker">
+          <div class="day-btn on" data-d="0" onclick="toggleDay(this)">L</div>
+          <div class="day-btn on" data-d="1" onclick="toggleDay(this)">M</div>
+          <div class="day-btn on" data-d="2" onclick="toggleDay(this)">M</div>
+          <div class="day-btn on" data-d="3" onclick="toggleDay(this)">G</div>
+          <div class="day-btn on" data-d="4" onclick="toggleDay(this)">V</div>
+          <div class="day-btn" data-d="5" onclick="toggleDay(this)">S</div>
+          <div class="day-btn" data-d="6" onclick="toggleDay(this)">D</div>
+        </div>
+      </div>
+    </div>
+    <div class="divider"></div>
+    <div style="font-size:13px;font-weight:600;margin-bottom:10px;">🔇 Silence Detector</div>
+    <div class="fg3">
+      <div class="form-row"><label>Soglia dBFS</label><input type="number" id="m-sth" value="-50" min="-90" max="-10"></div>
+      <div class="form-row"><label>Durata min (sec)</label><input type="number" id="m-sdur" value="3" min="1" max="60"></div>
+      <div class="form-row"><label>Azione</label>
+        <select id="m-sact"><option value="none">Solo log</option><option value="pause">Pausa</option><option value="split">Split</option></select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('modal-rec')">Annulla</button>
+      <button class="btn btn-primary" onclick="saveRec()">💾 Salva</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL JINGLE -->
+<div class="modal-bg" id="modal-jingle">
+  <div class="modal">
+    <div class="modal-title">🎵 Aggiungi Jingle</div>
+    <div class="form-row"><label>Nome</label><input type="text" id="j-name" placeholder="es: Jingle Apertura, Stacco Pub..."></div>
+    <div class="form-row"><label>Tipo evento</label>
+      <select id="j-type">
+        <option value="BREAK">Break Pubblicitario</option>
+        <option value="MUSIC">Inizio Musica</option>
+        <option value="TALK">Inizio Talk</option>
+        <option value="JINGLE">Jingle Generico</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <label>File Audio (.wav .mp3)</label>
+      <label class="file-drop">
+        <input type="file" id="j-file" accept="audio/*" onchange="loadJingleFile(this)">
+        <div id="j-preview"><div style="font-size:24px;margin-bottom:6px;">🎵</div><div style="font-size:12px;color:var(--text3);">Clicca per caricare · .wav .mp3 .ogg</div></div>
+      </label>
+    </div>
+    <div class="form-row">
+      <label>Confidence minima: <span id="j-conf-val">75%</span></label>
+      <input type="range" id="j-conf" min="40" max="99" value="75" oninput="document.getElementById('j-conf-val').textContent=this.value+'%'">
+    </div>
+    <div class="form-row"><label>Note</label><input type="text" id="j-notes" placeholder="Descrizione opzionale..."></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('modal-jingle')">Annulla</button>
+      <button class="btn btn-primary" onclick="saveJingle()">💾 Aggiungi</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-wrap" id="toasts"></div>
+
+<script>
+'use strict';
+
+// ── WEBSOCKET ──────────────────────────────────────────
+let ws = null;
+let wsConnected = false;
+let wsReconnectTimer = null;
+const WS_URL = 'ws://localhost:8765';
+
+function wsConnect() {
+  if (ws && ws.readyState <= 1) return;
+  ws = new WebSocket(WS_URL);
+  ws.onopen = () => {
+    wsConnected = true;
+    clearTimeout(wsReconnectTimer);
+    updateWsStatus(true);
+    toast('Server backend connesso — dispositivi reali attivi', 'success');
+    ws.send(JSON.stringify({action:'get_devices'}));
+  };
+  ws.onclose = () => {
+    wsConnected = false;
+    updateWsStatus(false);
+    wsReconnectTimer = setTimeout(wsConnect, 3000);
+  };
+  ws.onerror = () => {
+    wsConnected = false;
+    updateWsStatus(false);
+  };
+  ws.onmessage = (e) => {
+    try { handleWsMsg(JSON.parse(e.data)); } catch(err) { console.warn('WS parse error', err); }
+  };
+}
+
+function wsSend(obj) {
+  if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj));
+}
+
+function updateWsStatus(connected) {
+  ['ws-status','ws-status-settings'].forEach(id => {
+    const el = document.getElementById(id); if (!el) return;
+    el.textContent = connected ? '🟢 Server connesso — dispositivi reali attivi' : '🔴 Server offline — modalità browser (solo WDM)';
+    el.style.color  = connected ? 'var(--green)' : 'var(--red)';
+  });
+}
+
+function handleWsMsg(msg) {
+  if (msg.type === 'devices') {
+    populateDevicesFromServer(msg.data);
+  } else if (msg.type === 'levels') {
+    Object.entries(msg.data).forEach(([id, lvl]) => updateVUFromServer(id, lvl));
+  } else if (msg.type === 'started') {
+    toast('Registrazione avviata sul server: ' + msg.filename, 'success');
+  } else if (msg.type === 'stopped') {
+    toast('File salvato: ' + (msg.filename || 'n/d'), 'info');
+  } else if (msg.type === 'paused') {
+    // handled locally
+  } else if (msg.type === 'error') {
+    toast('Server: ' + msg.msg, 'error');
+  }
+}
+
+function populateDevicesFromServer(devices) {
+  allDevices = devices; // cache
+  const sel = document.getElementById('m-src');
+  if (!sel) return;
+  sel.innerHTML = '<option value="">-- Seleziona sorgente --</option>';
+  devices.forEach(d => {
+    const o = document.createElement('option');
+    o.value = d.index;
+    o.textContent = d.name + ' [' + d.hostapi + '] ' + d.channels + 'ch ' + (d.samplerate/1000).toFixed(1) + 'kHz' + (d.is_default?' ◄':'');
+    sel.appendChild(o);
+  });
+  // Aggiorna sourceName nei recorder salvati
+  recorders.forEach(r => {
+    const dev = devices.find(d => String(d.index) === String(r.sourceId));
+    if (dev) r.sourceName = dev.name;
+  });
+}
+
+function updateVUFromServer(id, lvl) {
+  // Convert dBFS to 0-1 for VU
+  const db = lvl.peak_db || -100;
+  const linear = Math.pow(10, db/20);
+  updateVU(id, Math.min(1, Math.max(0, linear)));
+  const el = document.getElementById('vu-db-'+id);
+  if (el) el.textContent = (db <= -99 ? '–∞' : Math.round(db)) + ' dBFS';
+}
+
+// ── STATE ──────────────────────────────────────────────
+let recorders = [];
+let events    = [];
+let jingles   = [];
+let keywords  = {
+  music: ['playlist','brano','hit','canzone','musica'],
+  talk:  ['notizie','meteo','traffico','intervista','talk'],
+  break: ['spot','pubblicità','promo','break','commercial']
+};
+let settings = {
+  bitrate:'128', samplerate:'44100',
+  silenceThresh:-50, silenceDur:3, silenceAction:'none',
+  outputPath:'C:\\MultiRec\\Recordings\\',
+  filenameFormat:'{recorder}_{date}_{time}_{quality}',
+  aiEnabled:true, aiInterval:30, aiConfidence:70
+};
+
+// runtime (not persisted)
+let editId       = null;
+let selColor     = '#4f7cff';
+let selQuality   = '128kbps';
+let avatarUrl    = null;
+let jingleFileData = null;
+let allDevices = [];
+const animFrames = {};
+const recTimers  = {};
+const contTimers = {};
+const streams    = {};
+
+// ── PERSISTENCE ────────────────────────────────────────
+const STORE_KEY = 'multirec_v2';
+
+function persist() {
+  try {
+    const data = {
+      recorders: recorders.map(r => ({
+        ...r, status:'idle', recSeconds:0,
+        isSilent:false, silenceStarted:null,
+        eventLog: (r.eventLog||[]).slice(-50)
+      })),
+      events: events.map(e => ({...e, ts: e.ts instanceof Date ? e.ts.toISOString() : e.ts})),
+      jingles, keywords, settings
+    };
+    localStorage.setItem(STORE_KEY, JSON.stringify(data));
+    const el = document.getElementById('last-saved');
+    if (el) el.textContent = 'Salvato: ' + new Date().toLocaleTimeString('it-IT');
+  } catch(e) { console.warn('persist error', e); }
+}
+
+function loadPersistedState() {
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (!raw) return false;
+    const data = JSON.parse(raw);
+    if (data.recorders) recorders = data.recorders.map(r => ({
+      ...r, status:'idle', recSeconds:0, isSilent:false, silenceStarted:null, eventLog:r.eventLog||[]
+    }));
+    if (data.events) events = data.events.map(e => ({...e, ts: new Date(e.ts)}));
+    if (data.jingles)  jingles  = data.jingles;
+    if (data.keywords) keywords = data.keywords;
+    if (data.settings) settings = {...settings, ...data.settings};
+    return true;
+  } catch(e) { console.warn('load error', e); return false; }
+}
+
+function applySettingsUI() {
+  const g = id => document.getElementById(id);
+  g('s-bitrate').value = settings.bitrate;
+  g('s-sr').value      = settings.samplerate;
+  g('s-sth').value     = settings.silenceThresh;
+  g('s-sdur').value    = settings.silenceDur;
+  g('s-sact').value    = settings.silenceAction;
+  g('s-path').value    = settings.outputPath;
+  g('s-fmt').value     = settings.filenameFormat;
+  g('s-ai').checked    = settings.aiEnabled;
+  g('s-aiint').value   = settings.aiInterval;
+  g('s-aiconf').value  = settings.aiConfidence;
+}
+
+function resetAll() {
+  if (!confirm('Eliminare TUTTI i dati? (recorder, eventi, jingle, impostazioni)\nNon è reversibile.')) return;
+  localStorage.removeItem(STORE_KEY);
+  recorders=[]; events=[]; jingles=[];
+  keywords={music:['playlist','brano','hit','canzone','musica'],talk:['notizie','meteo','traffico','intervista','talk'],break:['spot','pubblicità','promo','break','commercial']};
+  settings={bitrate:'128',samplerate:'44100',silenceThresh:-50,silenceDur:3,silenceAction:'none',outputPath:'C:\\MultiRec\\Recordings\\',filenameFormat:'{recorder}_{date}_{time}_{quality}',aiEnabled:true,aiInterval:30,aiConfidence:70};
+  applySettingsUI(); renderAll();
+  toast('Dati resettati','info');
+}
+
+// ── INIT ───────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', async () => {
+  wsConnect();
+  const loaded = loadPersistedState();
+  applySettingsUI();
+  renderAll();
+  if (!loaded) seedDemo();
+  updateClock();
+  setInterval(updateClock, 1000);
+  await populateDevices();
+  if (loaded) toast('Stato ripristinato: ' + recorders.length + ' recorder, ' + events.length + ' eventi', 'success');
+});
+
+function renderAll() {
+  renderRecorders();
+  renderKeywords();
+  renderJingles();
+  renderReport();
+}
+
+function seedDemo() {
+  const base = new Date(Date.now() - 3600000);
+  const add = (dt, type, detail, conf=100) => {
+    const prev = events[events.length-1];
+    if (prev) prev.duration = Math.round((dt-prev.ts)/1000)+'s';
+    events.push({id:'demo', recorderName:'Demo Studio A', type, ts:dt, detail, confidence:conf, duration:'-'});
+  };
+  add(new Date(base),          'START',   'Avviato · 128kbps');
+  add(new Date(base.getTime()+60000),  'MUSIC',   'Keyword: "brano"', 82);
+  add(new Date(base.getTime()+240000), 'JINGLE',  'Match: Jingle Apertura', 91);
+  add(new Date(base.getTime()+250000), 'BREAK',   'Inizio break pubblicitario', 91);
+  add(new Date(base.getTime()+480000), 'SILENCE', 'Silenzio 4.2s → -58dBFS');
+  add(new Date(base.getTime()+520000), 'BREAK',   'Fine break', 89);
+  add(new Date(base.getTime()+530000), 'TALK',    'Keyword: "notizie"', 77);
+  add(new Date(base.getTime()+900000), 'MUSIC',   'Keyword: "playlist"', 85);
+}
+
+// ── CLOCK / SCHEDULE ───────────────────────────────────
+function updateClock() {
+  document.getElementById('clock').textContent = new Date().toLocaleTimeString('it-IT');
+  recorders.forEach(r => checkSchedule(r));
+}
+
+function checkSchedule(r) {
+  if (r.status === 'recording' || r.status === 'paused') return;
+  if (r.schedAlways) return;
+  const now = new Date();
+  const dow = now.getDay() === 0 ? 6 : now.getDay()-1;
+  if (!r.schedDays.includes(dow)) return;
+  const hhmm = now.getHours().toString().padStart(2,'0') + ':' + now.getMinutes().toString().padStart(2,'0');
+  if (hhmm >= r.schedStart && hhmm < r.schedEnd && r.status === 'idle') {
+    r.status = 'scheduled';
+    const b = document.getElementById('badge-'+r.id);
+    if (b) { b.textContent='⏰ SCHED'; b.className='status-badge s-scheduled'; }
+  }
+}
+
+// ── TABS ───────────────────────────────────────────────
+function showTab(name) {
+  ['rec','report','jingles','settings'].forEach(n => {
+    document.getElementById('tab-'+n).classList.toggle('active', n===name);
+    document.getElementById('page-'+n).classList.toggle('active', n===name);
+  });
+  if (name==='report') renderReport();
+  if (name==='jingles') renderJingles();
+}
+
+// ── MODALS ─────────────────────────────────────────────
+function openModal(id)  { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+// ── RECORDER MODAL ─────────────────────────────────────
+function openAddModal() {
+  editId = null;
+  document.getElementById('modal-rec-title').textContent = '🎙 Nuovo Recorder';
+  document.getElementById('m-name').value  = '';
+  document.getElementById('m-emoji').value = '🎙';
+  document.getElementById('m-preview').innerHTML = '🎙';
+  document.getElementById('m-sth').value   = settings.silenceThresh;
+  document.getElementById('m-sdur').value  = settings.silenceDur;
+  document.getElementById('m-sact').value  = settings.silenceAction;
+  document.getElementById('m-always').checked = false;
+  document.getElementById('sched-fields').style.display = 'block';
+  document.getElementById('m-start').value = '06:00';
+  document.getElementById('m-end').value   = '23:00';
+  document.querySelectorAll('.day-btn').forEach((b,i) => b.classList.toggle('on', i<5));
+  avatarUrl = null;
+  pickColorByVal('#4f7cff');
+  pickQByVal('128kbps');
+  openModal('modal-rec');
+  populateDevices();
+}
+
+async function openEditModal(id) {
+  const r = recorders.find(x => x.id===id);
+  if (!r) return;
+  editId = id;
+  document.getElementById('modal-rec-title').textContent = '✏️ Modifica Recorder';
+  document.getElementById('m-name').value  = r.name;
+  document.getElementById('m-emoji').value = r.emoji;
+  avatarUrl = r.avatarUrl || null;
+  document.getElementById('m-preview').innerHTML = r.avatarUrl
+    ? `<img src="${r.avatarUrl}" style="width:100%;height:100%;object-fit:cover;border-radius:4px;">`
+    : r.emoji;
+  document.getElementById('m-sth').value   = r.silenceThresh;
+  document.getElementById('m-sdur').value  = r.silenceDur;
+  document.getElementById('m-sact').value  = r.silenceAction;
+  document.getElementById('m-always').checked = r.schedAlways;
+  document.getElementById('sched-fields').style.display = r.schedAlways ? 'none' : 'block';
+  document.getElementById('m-start').value = r.schedStart;
+  document.getElementById('m-end').value   = r.schedEnd;
+  document.querySelectorAll('.day-btn').forEach((b,i) => b.classList.toggle('on', r.schedDays.includes(i)));
+  pickColorByVal(r.color);
+  pickQByVal(r.quality);
+  openModal('modal-rec');
+  await populateDevices();
+  const sel = document.getElementById('m-src');
+  for (const o of sel.options) { if (o.value===r.sourceId) { sel.value=r.sourceId; break; } }
+}
+
+function toggleSched(cb) { document.getElementById('sched-fields').style.display = cb.checked ? 'none' : 'block'; }
+function toggleDay(el)   { el.classList.toggle('on'); }
+function pickColor(el)   { document.querySelectorAll('.cswatch').forEach(s=>s.classList.remove('sel')); el.classList.add('sel'); selColor=el.dataset.c; }
+function pickColorByVal(v){ const el=document.querySelector('.cswatch[data-c="'+v+'"]'); if(el) pickColor(el); }
+function pickQ(el)        { document.querySelectorAll('.q-opt').forEach(o=>o.classList.remove('sel')); el.classList.add('sel'); selQuality=el.dataset.q; }
+function pickQByVal(v)    { const el=document.querySelector('.q-opt[data-q="'+v+'"]'); if(el) pickQ(el); }
+
+function loadPNG(input) {
+  const file = input.files[0]; if(!file) return;
+  const rd = new FileReader();
+  rd.onload = e => {
+    avatarUrl = e.target.result;
+    document.getElementById('m-preview').innerHTML = `<img src="${avatarUrl}" style="width:100%;height:100%;object-fit:cover;border-radius:4px;">`;
+  };
+  rd.readAsDataURL(file);
+}
+
+function saveRec() {
+  const name = document.getElementById('m-name').value.trim();
+  if (!name) { toast('Inserisci un nome','error'); return; }
+  const days = [...document.querySelectorAll('.day-btn.on')].map(b=>parseInt(b.dataset.d));
+  const srcEl = document.getElementById('m-src');
+  const rec = {
+    id: editId || ('rec_'+Date.now()),
+    name, emoji: document.getElementById('m-emoji').value||'🎙',
+    avatarUrl, color: selColor, quality: selQuality,
+    sourceId: srcEl.value,
+    sourceName: srcEl.selectedOptions[0]?.text || 'Predefinito',
+    silenceThresh: parseInt(document.getElementById('m-sth').value),
+    silenceDur:    parseInt(document.getElementById('m-sdur').value),
+    silenceAction: document.getElementById('m-sact').value,
+    schedAlways:   document.getElementById('m-always').checked,
+    schedStart:    document.getElementById('m-start').value,
+    schedEnd:      document.getElementById('m-end').value,
+    schedDays:     days,
+    status:'idle', recSeconds:0, isSilent:false, silenceStarted:null, eventLog:[]
+  };
+  if (editId) {
+    const idx = recorders.findIndex(x=>x.id===editId);
+    if (idx>=0) { rec.status=recorders[idx].status; rec.recSeconds=recorders[idx].recSeconds; rec.eventLog=recorders[idx].eventLog; recorders[idx]=rec; }
+  } else {
+    recorders.push(rec);
+  }
+  closeModal('modal-rec');
+  renderRecorders();
+  persist();
+  toast(editId ? 'Recorder aggiornato':'Recorder aggiunto!','success');
+}
+
+// ── RENDER RECORDERS ───────────────────────────────────
+function renderRecorders() {
+  const grid = document.getElementById('rec-grid');
+  grid.innerHTML = '';
+  recorders.forEach(r => {
+    const d = document.createElement('div');
+    d.className = 'rec-card '+(r.status||'idle');
+    d.id = 'card-'+r.id;
+    const sched = r.schedAlways ? 'Sempre' : (r.schedStart+'–'+r.schedEnd);
+    const logs  = (r.eventLog||[]).slice(-10).reverse()
+      .map(e=>`<div class="ev-row"><span class="ev-t">${e.time}</span><span class="ev-c ec-${e.type}">${e.type}</span>${e.detail}</div>`)
+      .join('')||'<div style="color:var(--text3);padding:4px;">Nessun evento</div>';
+    const badge = r.status==='recording'?'⏺ REC':r.status==='scheduled'?'⏰ SCHED':r.status==='paused'?'⏸ PAUSA':'● IDLE';
+    const badgeCls = 's-'+(r.status||'idle');
+    d.innerHTML = `
+      <div class="rec-header">
+        <div class="rec-avatar" id="av-${r.id}">${r.avatarUrl?`<img src="${r.avatarUrl}">`:(r.emoji||'🎙')}</div>
+        <div class="rec-info">
+          <div class="rec-name" style="color:${r.color}">${r.name}</div>
+          <div class="rec-src">${r.sourceName||'—'} · ${r.quality}</div>
+        </div>
+        <div class="status-badge ${badgeCls}" id="badge-${r.id}">${badge}</div>
+      </div>
+      <div class="vu-wrap">
+        <div class="vu-label"><span>INPUT LEVEL</span><span id="vu-db-${r.id}">–∞ dBFS</span></div>
+        <div class="vu-bars" id="vu-${r.id}"></div>
+      </div>
+      <div class="sil-strip"><div class="sil-fill" id="sil-${r.id}" style="width:100%"></div></div>
+      <div class="rec-body">
+        <div class="rec-meta">
+          <div class="rec-meta-item"><span>Qualità</span><strong>${r.quality}</strong></div>
+          <div class="rec-meta-item"><span>Pianif.</span><strong>${sched}</strong></div>
+          <div class="rec-meta-item"><span>Silenzio</span><strong>${r.silenceThresh} dBFS/${r.silenceDur}s</strong></div>
+          <div class="rec-meta-item"><span>Azione sil.</span><strong>${r.silenceAction}</strong></div>
+        </div>
+        <div class="rec-timer${r.status==='recording'?' running':''}" id="tmr-${r.id}">${fmtTime(r.recSeconds||0)}</div>
+        <div class="rec-actions">
+          ${r.status==='idle'||r.status==='scheduled'
+            ? `<button class="btn btn-success btn-sm" onclick="startRec('${r.id}')">▶ Avvia</button>`
+            : r.status==='recording'
+              ? `<button class="btn btn-danger btn-sm" onclick="stopRec('${r.id}')">⏹ Stop</button>
+                 <button class="btn btn-ghost btn-sm" onclick="pauseRec('${r.id}')">⏸ Pausa</button>`
+              : `<button class="btn btn-success btn-sm" onclick="resumeRec('${r.id}')">▶ Riprendi</button>
+                 <button class="btn btn-danger btn-sm" onclick="stopRec('${r.id}')">⏹ Stop</button>`}
+          <button class="btn btn-ghost btn-sm" onclick="openEditModal('${r.id}')">✏️</button>
+          <button class="btn btn-ghost btn-sm" onclick="delRec('${r.id}')">🗑</button>
+          <button class="btn btn-ghost btn-sm" onclick="addManualEvent('${r.id}')">📝</button>
+        </div>
+        <div class="ev-log" id="log-${r.id}">${logs}</div>
+      </div>`;
+    grid.appendChild(d);
+    initVU(r.id);
+    if (r.status==='recording') startVU(r.id, r);
+  });
+  updateReportFilter();
+}
+
+// ── VU METER ───────────────────────────────────────────
+function initVU(id) {
+  const c = document.getElementById('vu-'+id); if(!c) return;
+  c.innerHTML='';
+  for(let i=0;i<32;i++){const b=document.createElement('div');b.className='vu-bar';b.style.height='2px';b.style.background='var(--green)';c.appendChild(b);}
+}
+
+function startVU(id, rec) {
+  let lv = 0.4+Math.random()*0.3;
+  function frame() {
+    if (rec.status!=='recording') { updateVU(id,0); return; }
+    lv += (Math.random()-0.48)*0.1;
+    lv = Math.max(0.05, Math.min(0.95, lv));
+    const silent = lv < 0.08;
+    updateVU(id, silent ? lv*0.3 : lv);
+    const sf = document.getElementById('sil-'+id);
+    if (sf) { sf.style.width=(lv*100)+'%'; sf.style.background=silent?'var(--amber)':'var(--green)'; }
+    if (silent && !rec.silenceStarted) { rec.silenceStarted=Date.now(); }
+    else if (!silent && rec.silenceStarted) {
+      const dur=(Date.now()-rec.silenceStarted)/1000;
+      if(dur>=rec.silenceDur) logEv(rec,'SILENCE',`Silenzio ${dur.toFixed(1)}s → ${Math.round(20*Math.log10(lv*0.3))}dBFS`);
+      rec.silenceStarted=null;
+    }
+    animFrames[id]=requestAnimationFrame(frame);
+  }
+  if(animFrames[id]) cancelAnimationFrame(animFrames[id]);
+  animFrames[id]=requestAnimationFrame(frame);
+}
+
+function updateVU(id, lv) {
+  const c=document.getElementById('vu-'+id); if(!c) return;
+  const bars=c.children;
+  for(let i=0;i<bars.length;i++){
+    const t=i/bars.length;
+    const h=Math.max(2,Math.min(20,(lv+Math.random()*0.15)*20*(lv+Math.random()*0.15 > t ? 1:0.1)));
+    bars[i].style.height=h+'px';
+    bars[i].style.background=t>0.85?'var(--red)':t>0.65?'var(--amber)':'var(--green)';
+  }
+  const db=lv>0.001?Math.round(20*Math.log10(lv)):-Infinity;
+  const el=document.getElementById('vu-db-'+id);
+  if(el) el.textContent=(db===-Infinity?'–∞':db)+' dBFS';
+}
+
+// ── RECORDER CONTROLS ──────────────────────────────────
+async function startRec(id) {
+  const r = recorders.find(x=>x.id===id); if(!r) return;
+
+  if (wsConnected) {
+    // Usa il server backend per la cattura reale (Dante, ASIO, WDM, ecc.)
+    const dev = allDevices.find(d => String(d.index) === String(r.sourceId));
+    wsSend({
+      action:       'start',
+      rec_id:       r.id,
+      name:         r.name,
+      device_index: dev ? dev.index : null,
+      samplerate:   dev ? dev.samplerate : 44100,
+      channels:     dev ? dev.channels : 2,
+      quality:      r.quality
+    });
+  } else {
+    // Fallback browser
+    try {
+      const constraints = {audio: r.sourceId && r.sourceId!=='default' ? {deviceId:{exact:r.sourceId}} : true};
+      streams[id] = await navigator.mediaDevices.getUserMedia(constraints);
+    } catch(e) { /* demo mode */ }
+  }
+
+  r.status='recording'; r.recSeconds=0;
+  recTimers[id] = setInterval(()=>{
+    r.recSeconds++;
+    const el=document.getElementById('tmr-'+id);
+    if(el){el.textContent=fmtTime(r.recSeconds);el.className='rec-timer running';}
+    const card=document.getElementById('card-'+id);
+    if(card) card.className='rec-card recording';
+    const badge=document.getElementById('badge-'+id);
+    if(badge){badge.textContent='⏺ REC';badge.className='status-badge s-recording';}
+  },1000);
+  logEv(r,'START',`${r.quality} · ${r.sourceName}`);
+  startVU(id,r);
+  startContentSim(id,r);
+  renderRecorders();
+  persist();
+  toast(r.name+': registrazione avviata','success');
+}
+
+function stopRec(id) {
+  const r=recorders.find(x=>x.id===id); if(!r) return;
+  clearInterval(recTimers[id]);
+  if(animFrames[id]) cancelAnimationFrame(animFrames[id]);
+  if(contTimers[id]) clearInterval(contTimers[id]);
+  if(streams[id]){streams[id].getTracks().forEach(t=>t.stop());delete streams[id];}
+  if(wsConnected) wsSend({action:'stop', rec_id:id});
+  logEv(r,'STOP',`Durata: ${fmtTime(r.recSeconds)} · ${r.quality}`);
+  r.status='idle';
+  renderRecorders();
+  persist();
+  toast(r.name+': fermato','info');
+}
+
+function pauseRec(id) {
+  const r=recorders.find(x=>x.id===id); if(!r) return;
+  clearInterval(recTimers[id]);
+  if(animFrames[id]) cancelAnimationFrame(animFrames[id]);
+  if(wsConnected) wsSend({action:'pause',rec_id:id});
+  r.status='paused';
+  renderRecorders();
+  persist();
+  logEv(r,'STOP','In pausa a '+fmtTime(r.recSeconds));
+  toast(r.name+': in pausa','info');
+}
+
+function resumeRec(id) {
+  const r=recorders.find(x=>x.id===id); if(!r) return;
+  r.status='recording';
+  recTimers[id]=setInterval(()=>{
+    r.recSeconds++;
+    const el=document.getElementById('tmr-'+id); if(el) el.textContent=fmtTime(r.recSeconds);
+  },1000);
+  if(wsConnected) wsSend({action:'resume',rec_id:id});
+  startVU(id,r);
+  startContentSim(id,r);
+  renderRecorders();
+  persist();
+  logEv(r,'START','Ripresa da '+fmtTime(r.recSeconds));
+  toast(r.name+': ripresa','success');
+}
+
+function delRec(id) {
+  if(!confirm('Eliminare questo recorder?')) return;
+  stopRec(id);
+  recorders=recorders.filter(x=>x.id!==id);
+  renderRecorders();
+  persist();
+  toast('Recorder eliminato','info');
+}
+
+function addManualEvent(id) {
+  const r=recorders.find(x=>x.id===id); if(!r) return;
+  const type=prompt('Tipo evento:\nMUSIC, TALK, BREAK, JINGLE, SILENCE','MUSIC');
+  if(!type) return;
+  const t=type.trim().toUpperCase();
+  if(!['MUSIC','TALK','BREAK','JINGLE','SILENCE'].includes(t)){toast('Tipo non valido','error');return;}
+  const detail=prompt('Dettaglio:','')||'Evento manuale';
+  logEv(r,t,detail+' [manuale]');
+  persist();
+  toast('Evento aggiunto','success');
+}
+
+// ── CONTENT SIMULATION ─────────────────────────────────
+function startContentSim(id, r) {
+  if(contTimers[id]) clearInterval(contTimers[id]);
+  const types=['MUSIC','TALK','BREAK','JINGLE'];
+  const details={
+    MUSIC:['Keyword: "brano"','Keyword: "playlist"','Keyword: "hit"'],
+    TALK: ['Keyword: "notizie"','Keyword: "meteo"','Keyword: "traffico"'],
+    BREAK:['Jingle match: Stacco Pub','Keyword: "spot"','Pattern silence+jingle'],
+    JINGLE:['Fingerprint match 87%','Fingerprint match 92%','Match DB jingle']
+  };
+  contTimers[id]=setInterval(()=>{
+    if(r.status!=='recording') return;
+    if(Math.random()<0.3){
+      const type=types[Math.floor(Math.random()*types.length)];
+      const det=details[type][Math.floor(Math.random()*details[type].length)];
+      logEv(r,type,det,65+Math.floor(Math.random()*30));
+    }
+  },15000+Math.random()*15000);
+}
+
+// ── EVENT LOG ──────────────────────────────────────────
+function logEv(rec, type, detail, confidence=100) {
+  const now=new Date();
+  const prev=events.filter(e=>e.id===rec.id).pop();
+  if(prev) prev.duration=Math.round((now-prev.ts)/1000)+'s';
+  const ev={id:rec.id,recorderName:rec.name,type,ts:now,detail,confidence,duration:'-'};
+  events.push(ev);
+  if(!rec.eventLog) rec.eventLog=[];
+  rec.eventLog.push({time:now.toLocaleTimeString('it-IT'),type,detail});
+  const logEl=document.getElementById('log-'+rec.id);
+  if(logEl){
+    const row=document.createElement('div');
+    row.className='ev-row';
+    row.innerHTML=`<span class="ev-t">${now.toLocaleTimeString('it-IT')}</span><span class="ev-c ec-${type}">${type}</span>${detail}`;
+    logEl.insertBefore(row,logEl.firstChild);
+    while(logEl.children.length>20) logEl.removeChild(logEl.lastChild);
+  }
+  if(events.length%5===0) persist();
+  if(document.getElementById('page-report').classList.contains('active')) renderReport();
+}
+
+// ── REPORT ─────────────────────────────────────────────
+function updateReportFilter() {
+  const sel=document.getElementById('f-rec'); if(!sel) return;
+  const cur=sel.value;
+  sel.innerHTML='<option value="">Tutti i recorder</option>';
+  const ids=new Set(events.map(e=>e.id));
+  ids.forEach(id=>{
+    const name=recorders.find(r=>r.id===id)?.name || (id==='demo'?'Demo Studio A':id);
+    const opt=document.createElement('option'); opt.value=id; opt.textContent=name; sel.appendChild(opt);
+  });
+  sel.value=cur;
+}
+
+function renderReport() {
+  updateReportFilter();
+  const fRec  = document.getElementById('f-rec')?.value||'';
+  const fType = document.getElementById('f-type')?.value||'';
+  const filtered = events.filter(e=>(!fRec||e.id===fRec)&&(!fType||e.type===fType));
+
+  const counts={START:0,STOP:0,SILENCE:0,MUSIC:0,TALK:0,BREAK:0,JINGLE:0};
+  filtered.forEach(e=>{ if(counts[e.type]!==undefined) counts[e.type]++; });
+  const breakSec=filtered.filter(e=>e.type==='BREAK').reduce((a,e)=>{const d=parseInt(e.duration);return a+(isNaN(d)?0:d);},0);
+
+  document.getElementById('stats-grid').innerHTML=`
+    <div class="stat-card"><div class="stat-lbl">EVENTI TOTALI</div><div class="stat-val">${filtered.length}</div></div>
+    <div class="stat-card"><div class="stat-lbl">BREAK PUB.</div><div class="stat-val" style="color:var(--pink)">${Math.floor(counts.BREAK/2)||0}</div><div class="stat-sub">~${Math.round(breakSec/60)} min tot.</div></div>
+    <div class="stat-card"><div class="stat-lbl">MUSICA</div><div class="stat-val" style="color:var(--teal)">${counts.MUSIC}</div></div>
+    <div class="stat-card"><div class="stat-lbl">TALK</div><div class="stat-val" style="color:var(--accent)">${counts.TALK}</div></div>
+    <div class="stat-card"><div class="stat-lbl">SILENZI</div><div class="stat-val" style="color:var(--amber)">${counts.SILENCE}</div></div>
+    <div class="stat-card"><div class="stat-lbl">JINGLE MATCH</div><div class="stat-val" style="color:var(--purple)">${counts.JINGLE}</div></div>`;
+
+  const tbody=document.getElementById('tbl-body'); tbody.innerHTML='';
+  filtered.slice().reverse().forEach((e,i)=>{
+    const tr=document.createElement('tr');
+    const ts=e.ts instanceof Date?e.ts.toLocaleString('it-IT'):e.ts;
+    tr.innerHTML=`<td style="color:var(--text3);font-size:11px;">${filtered.length-i}</td>
+      <td><strong>${e.recorderName}</strong></td>
+      <td style="font-family:var(--mono);font-size:12px;">${ts}</td>
+      <td><span class="et-badge et-${e.type}">${e.type}</span></td>
+      <td style="font-family:var(--mono);color:var(--text2);">${e.duration||'–'}</td>
+      <td style="color:var(--text2);font-size:12px;">${e.detail}</td>
+      <td style="color:var(--text3);font-size:12px;">${e.confidence===100?'–':e.confidence+'%'}</td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+function clearEvents() {
+  if(!confirm('Eliminare tutti gli eventi dal log?')) return;
+  events=[]; renderReport(); persist(); toast('Log svuotato','info');
+}
+
+// ── EXPORT ─────────────────────────────────────────────
+function getFiltered() {
+  const fRec=document.getElementById('f-rec').value;
+  const fType=document.getElementById('f-type').value;
+  return events.filter(e=>(!fRec||e.id===fRec)&&(!fType||e.type===fType));
+}
+
+function exportExcel() {
+  const rows=[['#','Recorder','Timestamp','Evento','Durata','Dettaglio','Confidence'],
+    ...getFiltered().map((e,i)=>[i+1,e.recorderName,e.ts instanceof Date?e.ts.toLocaleString('it-IT'):e.ts,e.type,e.duration||'–',e.detail,e.confidence===100?'–':e.confidence+'%'])];
+  const wb=XLSX.utils.book_new();
+  const ws=XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols']=[{wch:4},{wch:20},{wch:20},{wch:12},{wch:10},{wch:40},{wch:12}];
+  XLSX.utils.book_append_sheet(wb,ws,'Timeline');
+  XLSX.writeFile(wb,'MultiRec_'+new Date().toISOString().slice(0,10)+'.xlsx');
+  toast('Excel esportato!','success');
+}
+
+function exportCSV() {
+  const rows=[['#','Recorder','Timestamp','Evento','Durata','Dettaglio','Confidence'],
+    ...getFiltered().map((e,i)=>[i+1,e.recorderName,e.ts instanceof Date?e.ts.toLocaleString('it-IT'):e.ts,e.type,e.duration||'–','"'+e.detail+'"',e.confidence===100?'–':e.confidence+'%'])];
+  const blob=new Blob([rows.map(r=>r.join(',')).join('\n')],{type:'text/csv'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download='MultiRec_'+new Date().toISOString().slice(0,10)+'.csv'; a.click();
+  toast('CSV esportato!','success');
+}
+
+function exportPDF() {
+  const {jsPDF}=window.jspdf; if(!jsPDF){toast('jsPDF non caricato','error');return;}
+  const doc=new jsPDF({orientation:'landscape'});
+  doc.setFontSize(16); doc.text('MultiRec Broadcast — Timeline Report',14,18);
+  doc.setFontSize(10); doc.setTextColor(120); doc.text('Generato: '+new Date().toLocaleString('it-IT'),14,26);
+  doc.autoTable({startY:32,
+    head:[['#','Recorder','Timestamp','Evento','Durata','Dettaglio','Conf.']],
+    body:getFiltered().map((e,i)=>[i+1,e.recorderName,e.ts instanceof Date?e.ts.toLocaleString('it-IT'):e.ts,e.type,e.duration||'–',e.detail,e.confidence===100?'–':e.confidence+'%']),
+    styles:{fontSize:8,cellPadding:2},
+    headStyles:{fillColor:[30,35,55],textColor:[200,200,220]},
+    alternateRowStyles:{fillColor:[245,245,248]}});
+  doc.save('MultiRec_'+new Date().toISOString().slice(0,10)+'.pdf');
+  toast('PDF esportato!','success');
+}
+
+// ── JINGLES ────────────────────────────────────────────
+function openJingleModal() {
+  jingleFileData=null;
+  document.getElementById('j-name').value='';
+  document.getElementById('j-notes').value='';
+  document.getElementById('j-conf').value=75;
+  document.getElementById('j-conf-val').textContent='75%';
+  document.getElementById('j-preview').innerHTML='<div style="font-size:24px;margin-bottom:6px;">🎵</div><div style="font-size:12px;color:var(--text3);">Clicca per caricare · .wav .mp3 .ogg</div>';
+  openModal('modal-jingle');
+}
+
+function loadJingleFile(input) {
+  const file=input.files[0]; if(!file) return;
+  jingleFileData={name:file.name,size:file.size};
+  document.getElementById('j-preview').innerHTML=`<div style="font-size:20px;">✅</div><div style="font-size:13px;font-weight:600;">${file.name}</div><div style="font-size:11px;color:var(--text3);">${(file.size/1024).toFixed(1)} KB</div>`;
+}
+
+function saveJingle() {
+  const name=document.getElementById('j-name').value.trim();
+  if(!name){toast('Inserisci un nome','error');return;}
+  jingles.push({id:'j_'+Date.now(),name,type:document.getElementById('j-type').value,
+    notes:document.getElementById('j-notes').value,
+    confidence:document.getElementById('j-conf').value,
+    fileName:jingleFileData?.name||null,fileSize:jingleFileData?.size||null,
+    loaded:!!jingleFileData,addedAt:new Date().toLocaleString('it-IT')});
+  closeModal('modal-jingle');
+  renderJingles(); persist();
+  toast('Jingle "'+name+'" aggiunto','success');
+}
+
+function renderJingles() {
+  const el=document.getElementById('jingles-list'); if(!el) return;
+  if(!jingles.length){
+    el.innerHTML='<div class="empty"><div class="ico">🎵</div><p>Nessun jingle nel database.<br>Aggiungi file audio di riferimento per il riconoscimento automatico.</p></div>';
+    return;
+  }
+  el.innerHTML=jingles.map(j=>`
+    <div class="jingle-item">
+      <div style="font-size:18px;">${j.loaded?'🎵':'⚠️'}</div>
+      <div class="jingle-info">
+        <div class="jingle-name">${j.name} <span class="et-badge et-${j.type}" style="font-size:10px;margin-left:4px;">${j.type}</span></div>
+        <div class="jingle-meta">${j.loaded?'📁 '+j.fileName+' · '+(j.fileSize/1024).toFixed(1)+' KB':'Nessun file'} · Conf.min: ${j.confidence}% · ${j.addedAt}</div>
+        ${j.notes?`<div style="font-size:11px;color:var(--text2);margin-top:2px;">${j.notes}</div>`:''}
+      </div>
+      <button class="btn btn-danger btn-sm" onclick="delJingle('${j.id}')">🗑</button>
+    </div>`).join('');
+}
+
+function delJingle(id) {
+  jingles=jingles.filter(j=>j.id!==id);
+  renderJingles(); persist(); toast('Jingle rimosso','info');
+}
+
+// ── KEYWORDS ───────────────────────────────────────────
+function renderKeywords() {
+  ['music','talk','break'].forEach(t=>{
+    const el=document.getElementById('kw-'+t); if(!el) return;
+    el.innerHTML=(keywords[t]||[]).map(kw=>
+      `<div class="kw-tag kw-${t}">${kw}<span class="rm" onclick="rmKw('${t}','${kw}')"> ✕</span></div>`
+    ).join('');
+  });
+}
+
+function addKw(type) {
+  const inp=document.getElementById('kw-'+type+'-in');
+  const val=inp.value.trim().toLowerCase(); if(!val) return;
+  if(!keywords[type].includes(val)){keywords[type].push(val);renderKeywords();persist();}
+  inp.value='';
+}
+
+function rmKw(type,kw) {
+  keywords[type]=keywords[type].filter(k=>k!==kw);
+  renderKeywords(); persist();
+}
+
+// ── SETTINGS ───────────────────────────────────────────
+function saveSettings() {
+  settings={
+    bitrate:    document.getElementById('s-bitrate').value,
+    samplerate: document.getElementById('s-sr').value,
+    silenceThresh: parseInt(document.getElementById('s-sth').value),
+    silenceDur:    parseInt(document.getElementById('s-sdur').value),
+    silenceAction: document.getElementById('s-sact').value,
+    outputPath:    document.getElementById('s-path').value,
+    filenameFormat:document.getElementById('s-fmt').value,
+    aiEnabled:     document.getElementById('s-ai').checked,
+    aiInterval:    parseInt(document.getElementById('s-aiint').value),
+    aiConfidence:  parseInt(document.getElementById('s-aiconf').value)
+  };
+  persist(); toast('Impostazioni salvate ✓','success');
+}
+
+// ── DEVICES ────────────────────────────────────────────
+async function populateDevices() {
+  const sel = document.getElementById('m-src'); if (!sel) return;
+  sel.innerHTML = '<option value="">⏳ Rilevamento...</option>';
+
+  // Se il server WS è connesso usa i dispositivi reali
+  if (wsConnected && allDevices.length) {
+    populateDevicesFromServer(allDevices);
+    return;
+  }
+  if (wsConnected) {
+    wsSend({action:'get_devices'});
+    // Aspetta risposta (max 1s) poi fallback browser
+    await new Promise(r => setTimeout(r, 800));
+    if (allDevices.length) { populateDevicesFromServer(allDevices); return; }
+  }
+
+  // Fallback: browser WebAudio API (WDM only)
+  try {
+    let tmp = null;
+    try { tmp = await navigator.mediaDevices.getUserMedia({audio:true,video:false}); } catch(e){}
+    const devs = await navigator.mediaDevices.enumerateDevices();
+    if (tmp) tmp.getTracks().forEach(t=>t.stop());
+    const inputs = devs.filter(d=>d.kind==='audioinput');
+    sel.innerHTML = '<option value="">-- Seleziona sorgente (browser) --</option>';
+    inputs.forEach((d,i) => {
+      const o = document.createElement('option');
+      o.value = d.deviceId;
+      o.textContent = (d.label || 'Ingresso audio '+(i+1)) + ' [browser]';
+      sel.appendChild(o);
+    });
+    if (!inputs.length) sel.innerHTML = '<option value="default">🎙 Microfono predefinito</option>';
+    // Avvisa utente che serve il server per Dante/ASIO
+    if (!wsConnected) {
+      const warn = document.createElement('option');
+      warn.disabled = true;
+      warn.textContent = '── Avvia multirec_server.py per Dante/ASIO ──';
+      sel.insertBefore(warn, sel.options[1]);
+    }
+  } catch(e) {
+    sel.innerHTML = '<option value="default">🎙 Microfono predefinito</option>';
+  }
+}
+
+// ── UTILS ──────────────────────────────────────────────
+function fmtTime(s) {
+  return String(Math.floor(s/3600)).padStart(2,'0')+':'+
+         String(Math.floor((s%3600)/60)).padStart(2,'0')+':'+
+         String(s%60).padStart(2,'0');
+}
+
+function toast(msg,type='info') {
+  const c=document.getElementById('toasts');
+  const el=document.createElement('div'); el.className='toast '+type;
+  el.innerHTML='<span>'+(type==='success'?'✅':type==='error'?'❌':'ℹ️')+'</span><span>'+msg+'</span>';
+  c.appendChild(el);
+  setTimeout(()=>{el.style.opacity='0';el.style.transition='opacity .3s';setTimeout(()=>el.remove(),300);},3000);
+}
+</script>
+</body>
+</html>
