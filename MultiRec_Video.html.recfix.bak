@@ -1,0 +1,169 @@
+﻿<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>MultiRec Video</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#101216;--panel:#191d25;--line:#2c3442;--text:#eef2f7;--muted:#8b96a8;--blue:#2f80ed;--red:#eb5757;--green:#27ae60}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Segoe UI,Arial,sans-serif}
+header{height:56px;padding:0 22px;background:#151922;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}
+main{max-width:1280px;margin:0 auto;padding:22px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:360px 1fr;gap:16px}
+label{display:block;font-size:12px;color:var(--muted);margin:10px 0 5px}
+input,select{width:100%;padding:9px 10px;border-radius:8px;border:1px solid var(--line);background:#0f1218;color:var(--text)}
+button{border:0;border-radius:8px;padding:9px 14px;color:white;cursor:pointer;background:var(--blue);font-weight:600}
+button.red{background:var(--red)}
+button.green{background:var(--green)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.preview{width:100%;min-height:420px;background:#050608;border:1px solid var(--line);border-radius:12px;object-fit:contain}
+.small{font-size:12px;color:var(--muted)}
+.status{font-family:Consolas,monospace;color:var(--muted);font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <strong>MultiRec Video</strong>
+  <span class="status" id="status">server: verifica...</span>
+</header>
+
+<main>
+  <div class="grid">
+    <div class="card">
+      <h3>Sorgente Video</h3>
+
+      <label>Nome registrazione</label>
+      <input id="name" value="video_rec">
+
+      <label>Tipo sorgente</label><select id="source_type"><option value="dshow">DirectShow reale: Webcam / NDI Webcam / Capture USB</option></select>
+
+      <label>Video device</label>
+      <select id="video_name"></select>
+
+      <label>Nota NDI</label>
+      <input id="ndi_name" disabled value="Usa NDI Webcam Video 1-4 come DirectShow">
+
+      <label>Audio</label>
+      <select id="audio_mode">
+        <option value="embedded">Embedded</option>
+        <option value="external">De-embedded / audio esterno</option>
+      </select>
+
+      <label>Audio esterno</label>
+      <select id="audio_name"></select>
+
+      <label>Qualità video CRF</label>
+      <input id="crf" type="number" min="16" max="30" value="20">
+
+      <div class="row" style="margin-top:16px">
+        <button onclick="loadSources()">Rileva sorgenti</button>
+        <button onclick="startPreview()">Preview</button>
+      </div>
+
+      <div class="row" style="margin-top:10px">
+        <button class="green" onclick="startRec()">REC</button>
+        <button class="red" onclick="stopRec()">STOP</button>
+      </div>
+
+      <p class="small">Le sorgenti disponibili ora sono DirectShow. Per NDI usa NDI Webcam Video 1-4. Blackmagic richiede un ffmpeg con DeckLink.</p>
+    </div>
+
+    <div class="card">
+      <h3>Preview</h3>
+      <img id="preview" class="preview">
+      <p class="status" id="log"></p>
+    </div>
+  </div>
+</main>
+
+<script>
+const API = 'http://127.0.0.1:8787';
+let currentRec = null;
+let sources = null;
+
+function log(msg){ document.getElementById('log').textContent = msg; }
+
+async function loadSources(){
+  const res = await fetch(API + '/api/sources');
+  sources = await res.json();
+
+  const videoSel = document.getElementById('video_name');
+  const audioSel = document.getElementById('audio_name');
+  videoSel.innerHTML = '';
+  audioSel.innerHTML = '<option value="">Nessuno</option>';
+
+  sources.dshow_video.forEach(d => {
+    const opt = document.createElement('option');
+    opt.value = d.name;
+    opt.textContent = d.name;
+    videoSel.appendChild(opt);
+  });
+
+  sources.dshow_audio.forEach(d => {
+    const opt = document.createElement('option');
+    opt.value = d.name;
+    opt.textContent = d.name;
+    audioSel.appendChild(opt);
+  });
+
+  document.getElementById('status').textContent = 'server: ok';
+  log('Sorgenti rilevate.');
+}
+
+function cfg(){
+  return {
+    name: document.getElementById('name').value,
+    source_type: document.getElementById('source_type').value,
+    video_name: document.getElementById('video_name').value,
+    ndi_name: document.getElementById('ndi_name').value,
+    audio_mode: document.getElementById('audio_mode').value,
+    audio_name: document.getElementById('audio_name').value,
+    crf: Number(document.getElementById('crf').value || 20)
+  };
+}
+
+function renderSourceFields(){
+  document.getElementById('ndi_name').disabled = true;
+  document.getElementById('video_name').disabled = false;
+}
+
+function startPreview(){
+  const c = cfg();
+  const qs = new URLSearchParams(c).toString();
+  document.getElementById('preview').src = API + '/preview.mjpg?' + qs + '&ts=' + Date.now();
+  log('Preview avviata.');
+}
+
+async function startRec(){
+  const res = await fetch(API + '/api/start', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify(cfg())
+  });
+  const data = await res.json();
+  if(data.error){ log('Errore: ' + data.error); return; }
+  currentRec = data.id;
+  log('REC avviata: ' + data.file);
+}
+
+async function stopRec(){
+  if(!currentRec){ log('Nessuna REC attiva'); return; }
+  const res = await fetch(API + '/api/stop', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({id: currentRec})
+  });
+  const data = await res.json();
+  log(data.ok ? 'REC fermata: ' + data.file : 'Errore stop');
+  currentRec = null;
+}
+
+loadSources().catch(() => {
+  document.getElementById('status').textContent = 'server: offline';
+  log('Avvia multirec_video_server.py');
+});
+renderSourceFields();
+</script>
+</body>
+</html>

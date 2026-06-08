@@ -1,0 +1,219 @@
+﻿<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>MultiRec Video</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#101216;--panel:#191d25;--line:#2c3442;--text:#eef2f7;--muted:#8b96a8;--blue:#2f80ed;--red:#eb5757;--green:#27ae60;--amber:#f2c94c}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Segoe UI,Arial,sans-serif}
+header{height:56px;padding:0 22px;background:#151922;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}
+main{max-width:1280px;margin:0 auto;padding:22px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:390px 1fr;gap:16px}
+label{display:block;font-size:12px;color:var(--muted);margin:10px 0 5px}
+input,select{width:100%;padding:9px 10px;border-radius:8px;border:1px solid var(--line);background:#0f1218;color:var(--text)}
+button{border:0;border-radius:8px;padding:9px 14px;color:white;cursor:pointer;background:var(--blue);font-weight:600}
+button.red{background:var(--red)}
+button.green{background:var(--green)}
+button:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.preview{width:100%;min-height:420px;background:#050608;border:1px solid var(--line);border-radius:12px;object-fit:contain}
+.preview.rec{border-color:var(--red);box-shadow:0 0 0 2px rgba(235,87,87,.35)}
+.small{font-size:12px;color:var(--muted)}
+.status{font-family:Consolas,monospace;color:var(--muted);font-size:12px}
+.badge{padding:5px 9px;border-radius:7px;background:#2a3040;color:var(--muted);font-size:12px;font-weight:700}
+.badge.rec{background:rgba(235,87,87,.16);color:var(--red)}
+.badge.ready{background:rgba(39,174,96,.16);color:var(--green)}
+</style>
+</head>
+<body>
+<header>
+  <strong>MultiRec Video</strong>
+  <span class="badge" id="rec-badge">IDLE</span>
+</header>
+
+<main>
+  <div class="grid">
+    <div class="card">
+      <h3>Sorgente e Registrazione</h3>
+
+      <label>Nome registrazione</label>
+      <input id="name" value="video_rec">
+
+      <label>Sorgente video reale</label>
+      <select id="video_name"></select>
+
+      <label>Audio</label>
+      <select id="audio_mode">
+        <option value="embedded">Solo video / audio embedded non separato</option>
+        <option value="external">De-embedded / audio esterno</option>
+      </select>
+
+      <label>Audio esterno</label>
+      <select id="audio_name"></select>
+
+      <label>Qualità registrazione</label>
+      <select id="quality">
+        <option value="proxy">Proxy 720p leggero</option>
+        <option value="standard" selected>Standard</option>
+        <option value="high">Alta qualità</option>
+        <option value="archive">Archivio qualità massima</option>
+      </select>
+
+      <label>Cartella destinazione</label>
+      <input id="output_dir" placeholder="C:\Recordings\Video">
+
+      <div class="row" style="margin-top:16px">
+        <button onclick="loadSources()">Rileva sorgenti</button>
+        <button onclick="startPreview()">Preview</button>
+      </div>
+
+      <div class="row" style="margin-top:10px">
+        <button class="green" id="btn-rec" onclick="startRec()">REC</button>
+        <button class="red" id="btn-stop" onclick="stopRec()" disabled>STOP</button>
+      </div>
+
+      <p class="small">NDI disponibile come NDI Webcam Video 1-4. Blackmagic richiede ffmpeg con supporto DeckLink.</p>
+    </div>
+
+    <div class="card">
+      <h3>Preview</h3>
+      <img id="preview" class="preview">
+      <p class="status" id="log">Pronto.</p>
+      <p class="status" id="file"></p>
+    </div>
+  </div>
+</main>
+
+<script>
+const API = 'http://127.0.0.1:8787';
+let currentRec = null;
+let currentFile = null;
+
+function log(msg){ document.getElementById('log').textContent = msg; }
+function setBadge(text, mode){
+  const badge = document.getElementById('rec-badge');
+  badge.textContent = text;
+  badge.className = 'badge ' + (mode || '');
+}
+function setRecUi(active){
+  document.getElementById('btn-rec').disabled = active;
+  document.getElementById('btn-stop').disabled = !active;
+  document.getElementById('preview').classList.toggle('rec', active);
+  setBadge(active ? 'REC' : 'IDLE', active ? 'rec' : '');
+}
+
+async function loadSources(){
+  const res = await fetch(API + '/api/sources');
+  const data = await res.json();
+
+  const videoSel = document.getElementById('video_name');
+  const audioSel = document.getElementById('audio_name');
+  videoSel.innerHTML = '';
+  audioSel.innerHTML = '<option value="">Nessuno</option>';
+
+  data.dshow_video.forEach(d => {
+    const opt = document.createElement('option');
+    opt.value = d.name;
+    opt.textContent = d.name;
+    videoSel.appendChild(opt);
+  });
+
+  data.dshow_audio.forEach(d => {
+    const opt = document.createElement('option');
+    opt.value = d.name;
+    opt.textContent = d.name;
+    audioSel.appendChild(opt);
+  });
+
+  if (data.output_dir) document.getElementById('output_dir').value = data.output_dir;
+
+  log('Sorgenti rilevate: ' + data.dshow_video.length + ' video, ' + data.dshow_audio.length + ' audio.');
+  setBadge('READY', 'ready');
+}
+
+function cfg(){
+  return {
+    name: document.getElementById('name').value,
+    video_name: document.getElementById('video_name').value,
+    audio_mode: document.getElementById('audio_mode').value,
+    audio_name: document.getElementById('audio_name').value,
+    quality: document.getElementById('quality').value,
+    output_dir: document.getElementById('output_dir').value
+  };
+}
+
+function startPreview(){
+  const c = cfg();
+  if (!c.video_name) {
+    log('Seleziona una sorgente video.');
+    return;
+  }
+  const qs = new URLSearchParams(c).toString();
+  document.getElementById('preview').src = API + '/preview.mjpg?' + qs + '&ts=' + Date.now();
+  log('Preview avviata su: ' + c.video_name);
+}
+
+async function startRec(){
+  const c = cfg();
+  if (!c.video_name) {
+    log('Seleziona una sorgente video.');
+    return;
+  }
+
+  startPreview();
+  log('Avvio REC...');
+
+  const res = await fetch(API + '/api/start', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify(c)
+  });
+  const data = await res.json();
+
+  if(data.error){
+    log('Errore REC: ' + data.error);
+    setRecUi(false);
+    return;
+  }
+
+  currentRec = data.id;
+  currentFile = data.file;
+  document.getElementById('file').textContent = 'File: ' + data.file;
+  setRecUi(true);
+  log('REC attiva.');
+}
+
+async function stopRec(){
+  if(!currentRec){
+    log('Nessuna REC attiva.');
+    setRecUi(false);
+    return;
+  }
+
+  log('Stop REC...');
+  const res = await fetch(API + '/api/stop', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({id: currentRec})
+  });
+  const data = await res.json();
+
+  if(!data.ok){
+    log('Errore STOP: ' + (data.error || 'errore sconosciuto'));
+    return;
+  }
+
+  log('REC fermata. Durata: ' + data.duration + 's');
+  document.getElementById('file').textContent = 'File salvato: ' + data.file + ' · Log: ' + data.log;
+  currentRec = null;
+  setRecUi(false);
+}
+
+loadSources().catch(() => {
+  log('Server offline. Avvia multirec_video_server.py');
+});
+</script>
+</body>
+</html>

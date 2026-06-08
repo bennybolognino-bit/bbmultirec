@@ -75,7 +75,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:1
 .ev-t{color:var(--text3);margin-right:6px;}
 .ev-c{font-weight:600;margin-right:6px;}
 .ec-SILENCE{color:var(--amber);} .ec-MUSIC{color:var(--teal);} .ec-TALK{color:var(--accent);}
-.ec-BREAK{color:var(--pink);} .ec-JINGLE{color:var(--purple);} .ec-START{color:var(--green);} .ec-STOP{color:var(--red);}
+.ec-BREAK{color:var(--pink);} .ec-JINGLE{color:var(--purple);} .ec-OTHER{color:#b8c0d6;} .ec-START{color:var(--green);} .ec-STOP{color:var(--red);}
 label{font-size:12px;color:var(--text2);display:block;margin-bottom:4px;}
 input,select,textarea{background:var(--bg3);border:1px solid var(--border);color:var(--text);border-radius:var(--r);padding:8px 10px;font-size:13px;width:100%;font-family:var(--font);transition:border-color .15s;}
 input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);}
@@ -117,6 +117,7 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);
 .et-TALK{background:rgba(79,124,255,.15);color:var(--accent);}
 .et-BREAK{background:rgba(233,30,140,.15);color:var(--pink);}
 .et-JINGLE{background:rgba(155,89,182,.15);color:var(--purple);}
+.et-OTHER{background:rgba(184,192,214,.15);color:#b8c0d6;}
 .et-START{background:rgba(46,204,113,.15);color:var(--green);}
 .et-STOP{background:rgba(231,76,60,.15);color:var(--red);}
 .stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:20px;}
@@ -165,7 +166,6 @@ input[type=range]{padding:0;height:4px;background:var(--bg4);accent-color:var(--
 <div class="tabs">
   <button class="tab active" id="tab-rec" onclick="showTab('rec')">🎙 Recorders</button>
   <button class="tab" id="tab-report" onclick="showTab('report')">📊 Report</button>
-  <button class="tab" id="tab-jingles" onclick="showTab('jingles')">🎵 Jingle DB</button>
   <button class="tab" id="tab-settings" onclick="showTab('settings')">⚙ Impostazioni</button>
 </div>
 
@@ -210,50 +210,6 @@ input[type=range]{padding:0;height:4px;background:var(--bg4);accent-color:var(--
     </div>
   </div>
 </div>
-
-<!-- JINGLES -->
-<div id="page-jingles" class="page">
-  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
-    <div>
-      <div style="font-size:18px;font-weight:700;margin-bottom:4px;">Database Jingle</div>
-      <div style="font-size:12px;color:var(--text3);">File audio di riferimento per il riconoscimento automatico nel segnale</div>
-    </div>
-    <button class="btn btn-primary" onclick="openJingleModal()">+ Aggiungi Jingle</button>
-  </div>
-  <div id="jingles-list"></div>
-  <div class="divider"></div>
-  <div class="card">
-    <div style="font-size:14px;font-weight:600;margin-bottom:10px;">📖 Keyword Parser</div>
-    <div style="font-size:12px;color:var(--text2);margin-bottom:12px;">Parole chiave per riconoscimento automatico tipo contenuto</div>
-    <div class="fg3">
-      <div>
-        <label>🎵 MUSICA</label>
-        <div style="display:flex;gap:6px;">
-          <input type="text" id="kw-music-in" placeholder="es: brano, playlist..." style="flex:1;" onkeydown="if(event.key==='Enter')addKw('music')">
-          <button class="btn btn-ghost btn-sm" onclick="addKw('music')">+</button>
-        </div>
-        <div class="kw-list" id="kw-music"></div>
-      </div>
-      <div>
-        <label>🎤 TALK</label>
-        <div style="display:flex;gap:6px;">
-          <input type="text" id="kw-talk-in" placeholder="es: notizie, meteo..." style="flex:1;" onkeydown="if(event.key==='Enter')addKw('talk')">
-          <button class="btn btn-ghost btn-sm" onclick="addKw('talk')">+</button>
-        </div>
-        <div class="kw-list" id="kw-talk"></div>
-      </div>
-      <div>
-        <label>📢 BREAK PUB.</label>
-        <div style="display:flex;gap:6px;">
-          <input type="text" id="kw-break-in" placeholder="es: spot, pubblicità..." style="flex:1;" onkeydown="if(event.key==='Enter')addKw('break')">
-          <button class="btn btn-ghost btn-sm" onclick="addKw('break')">+</button>
-        </div>
-        <div class="kw-list" id="kw-break"></div>
-      </div>
-    </div>
-  </div>
-</div>
-
 <!-- SETTINGS -->
 <div id="page-settings" class="page">
   <div class="set-section">
@@ -300,6 +256,35 @@ input[type=range]{padding:0;height:4px;background:var(--bg4);accent-color:var(--
     <div class="fg2">
       <div class="form-row"><label>Intervallo analisi (sec)</label><input type="number" id="s-aiint" value="30" min="10" max="300"></div>
       <div class="form-row"><label>Confidence minima (%)</label><input type="number" id="s-aiconf" value="70" min="0" max="100"></div>
+    </div>
+  </div>
+  <div class="set-section">
+    <div class="set-title">🚨 Alert Silenzi</div>
+    <div class="cb-row form-row"><input type="checkbox" id="s-alert-sil"><label for="s-alert-sil">Invia alert quando un silenzio supera la soglia configurata</label></div>
+    <div class="fg2">
+      <div class="card" style="margin:0;">
+        <div style="font-size:13px;font-weight:600;margin-bottom:10px;">Telegram</div>
+        <div class="cb-row form-row"><input type="checkbox" id="s-alert-tg"><label for="s-alert-tg">Abilita Telegram</label></div>
+        <div class="form-row"><label>Bot Token</label><input type="text" id="s-tg-token" placeholder="123456:ABC..."></div>
+        <div class="form-row"><label>Chat ID</label><input type="text" id="s-tg-chat" placeholder="-1001234567890"></div>
+      </div>
+      <div class="card" style="margin:0;">
+        <div style="font-size:13px;font-weight:600;margin-bottom:10px;">Email SMTP</div>
+        <div class="cb-row form-row"><input type="checkbox" id="s-alert-mail"><label for="s-alert-mail">Abilita Email</label></div>
+        <div class="fg2">
+          <div class="form-row"><label>SMTP Host</label><input type="text" id="s-mail-host" placeholder="smtp.example.com"></div>
+          <div class="form-row"><label>SMTP Port</label><input type="number" id="s-mail-port" value="587"></div>
+        </div>
+        <div class="fg2">
+          <div class="form-row"><label>SMTP User</label><input type="text" id="s-mail-user"></div>
+          <div class="form-row"><label>SMTP Password</label><input type="password" id="s-mail-pass"></div>
+        </div>
+        <div class="fg2">
+          <div class="form-row"><label>Mittente</label><input type="email" id="s-mail-from" placeholder="alert@example.com"></div>
+          <div class="form-row"><label>Destinatario</label><input type="email" id="s-mail-to" placeholder="ops@example.com"></div>
+        </div>
+        <div class="cb-row form-row"><input type="checkbox" id="s-mail-tls" checked><label for="s-mail-tls">Usa STARTTLS</label></div>
+      </div>
     </div>
   </div>
   <div class="set-section">
@@ -371,6 +356,7 @@ input[type=range]{padding:0;height:4px;background:var(--bg4);accent-color:var(--
         <div class="q-opt" data-q="lossless" onclick="pickQ(this)">WAV</div>
       </div>
     </div>
+    <div class="form-row"><label>Cartella destinazione</label><input type="text" id="m-outdir" placeholder="C:\MultiRec\Recordings\StudioA"></div>
     <div class="divider"></div>
     <div style="font-size:13px;font-weight:600;margin-bottom:10px;">📅 Pianificazione</div>
     <div class="form-row cb-row"><input type="checkbox" id="m-always" onchange="toggleSched(this)"><label for="m-always">Registra sempre</label></div>
@@ -407,39 +393,6 @@ input[type=range]{padding:0;height:4px;background:var(--bg4);accent-color:var(--
     </div>
   </div>
 </div>
-
-<!-- MODAL JINGLE -->
-<div class="modal-bg" id="modal-jingle">
-  <div class="modal">
-    <div class="modal-title">🎵 Aggiungi Jingle</div>
-    <div class="form-row"><label>Nome</label><input type="text" id="j-name" placeholder="es: Jingle Apertura, Stacco Pub..."></div>
-    <div class="form-row"><label>Tipo evento</label>
-      <select id="j-type">
-        <option value="BREAK">Break Pubblicitario</option>
-        <option value="MUSIC">Inizio Musica</option>
-        <option value="TALK">Inizio Talk</option>
-        <option value="JINGLE">Jingle Generico</option>
-      </select>
-    </div>
-    <div class="form-row">
-      <label>File Audio (.wav .mp3)</label>
-      <label class="file-drop">
-        <input type="file" id="j-file" accept="audio/*" onchange="loadJingleFile(this)">
-        <div id="j-preview"><div style="font-size:24px;margin-bottom:6px;">🎵</div><div style="font-size:12px;color:var(--text3);">Clicca per caricare · .wav .mp3 .ogg</div></div>
-      </label>
-    </div>
-    <div class="form-row">
-      <label>Confidence minima: <span id="j-conf-val">75%</span></label>
-      <input type="range" id="j-conf" min="40" max="99" value="75" oninput="document.getElementById('j-conf-val').textContent=this.value+'%'">
-    </div>
-    <div class="form-row"><label>Note</label><input type="text" id="j-notes" placeholder="Descrizione opzionale..."></div>
-    <div class="modal-footer">
-      <button class="btn btn-ghost" onclick="closeModal('modal-jingle')">Annulla</button>
-      <button class="btn btn-primary" onclick="saveJingle()">💾 Aggiungi</button>
-    </div>
-  </div>
-</div>
-
 <div class="toast-wrap" id="toasts"></div>
 
 <script>
@@ -496,9 +449,22 @@ function handleWsMsg(msg) {
     toast('Registrazione avviata sul server: ' + msg.filename, 'success');
   } else if (msg.type === 'stopped') {
     toast('File salvato: ' + (msg.filename || 'n/d'), 'info');
-  } else if (msg.type === 'paused') {
+  } else if (msg.type === 'paused' || msg.type === 'resumed') {
     // handled locally
+  } else if (msg.type === 'alert_sent') {
+    if (msg.channels && msg.channels.length) toast('Alert silenzio inviato: ' + msg.channels.join(', '), 'success');
+    if (msg.errors && msg.errors.length) toast('Alert silenzio: ' + msg.errors.join(' | '), 'error');
   } else if (msg.type === 'error') {
+    if (msg.action === 'start' && msg.rec_id) {
+      const rec = recorders.find(r => r.id === msg.rec_id);
+      if (rec) {
+        rec.status = 'idle';
+        rec.schedulePending = false;
+        rec.startedBySchedule = false;
+        renderRecorders();
+        persist();
+      }
+    }
     toast('Server: ' + msg.msg, 'error');
   }
 }
@@ -522,10 +488,21 @@ function populateDevicesFromServer(devices) {
 }
 
 function updateVUFromServer(id, lvl) {
-  // Convert dBFS to 0-1 for VU
-  const db = lvl.peak_db || -100;
+  const rec = recorders.find(r => r.id === id);
+  if (!rec) return;
+  const db = typeof lvl.peak_db === 'number' ? lvl.peak_db : -100;
   const linear = Math.pow(10, db/20);
-  updateVU(id, Math.min(1, Math.max(0, linear)));
+  const safeLinear = Math.min(1, Math.max(0, linear));
+  const silent = processSilence(rec, safeLinear, db);
+
+  updateVU(id, silent ? Math.min(safeLinear, getSilenceThresholdLinear(rec)) : safeLinear);
+
+  const sf = document.getElementById('sil-'+id);
+  if (sf) {
+    sf.style.width=(safeLinear*100)+'%';
+    sf.style.background=silent?'var(--amber)':'var(--green)';
+  }
+
   const el = document.getElementById('vu-db-'+id);
   if (el) el.textContent = (db <= -99 ? '–∞' : Math.round(db)) + ' dBFS';
 }
@@ -534,6 +511,7 @@ function updateVUFromServer(id, lvl) {
 let recorders = [];
 let events    = [];
 let jingles   = [];
+let reportRules = [];
 let keywords  = {
   music: ['playlist','brano','hit','canzone','musica'],
   talk:  ['notizie','meteo','traffico','intervista','talk'],
@@ -544,7 +522,21 @@ let settings = {
   silenceThresh:-50, silenceDur:3, silenceAction:'none',
   outputPath:'C:\\MultiRec\\Recordings\\',
   filenameFormat:'{recorder}_{date}_{time}_{quality}',
-  aiEnabled:true, aiInterval:30, aiConfidence:70
+  aiEnabled:true, aiInterval:30, aiConfidence:70,
+  alerts: {
+    silenceEnabled: false,
+    telegramEnabled: false,
+    telegramBotToken: '',
+    telegramChatId: '',
+    emailEnabled: false,
+    emailFrom: '',
+    emailTo: '',
+    smtpHost: '',
+    smtpPort: 587,
+    smtpUser: '',
+    smtpPass: '',
+    smtpTls: true
+  }
 };
 
 // runtime (not persisted)
@@ -553,6 +545,7 @@ let selColor     = '#4f7cff';
 let selQuality   = '128kbps';
 let avatarUrl    = null;
 let jingleFileData = null;
+let jingleObjectUrl = null;
 let allDevices = [];
 const animFrames = {};
 const recTimers  = {};
@@ -566,12 +559,19 @@ function persist() {
   try {
     const data = {
       recorders: recorders.map(r => ({
-        ...r, status:'idle', recSeconds:0,
-        isSilent:false, silenceStarted:null,
+        ...r,
+        status:'idle',
+        recSeconds:0,
+        isSilent:false,
+        silenceStarted:null,
+        silenceAlertSent:false,
+        startedBySchedule:false,
+        schedulePending:false,
+        lastScheduleSlot:null,
         eventLog: (r.eventLog||[]).slice(-50)
       })),
       events: events.map(e => ({...e, ts: e.ts instanceof Date ? e.ts.toISOString() : e.ts})),
-      jingles, keywords, settings
+      jingles, reportRules, keywords, settings
     };
     localStorage.setItem(STORE_KEY, JSON.stringify(data));
     const el = document.getElementById('last-saved');
@@ -585,10 +585,20 @@ function loadPersistedState() {
     if (!raw) return false;
     const data = JSON.parse(raw);
     if (data.recorders) recorders = data.recorders.map(r => ({
-      ...r, status:'idle', recSeconds:0, isSilent:false, silenceStarted:null, eventLog:r.eventLog||[]
+      ...r,
+      status:'idle',
+      recSeconds:0,
+      isSilent:false,
+      silenceStarted:null,
+      silenceAlertSent:false,
+      startedBySchedule:false,
+      schedulePending:false,
+      lastScheduleSlot:null,
+      eventLog:r.eventLog||[]
     }));
     if (data.events) events = data.events.map(e => ({...e, ts: new Date(e.ts)}));
     if (data.jingles)  jingles  = data.jingles;
+    if (data.reportRules) reportRules = data.reportRules;
     if (data.keywords) keywords = data.keywords;
     if (data.settings) settings = {...settings, ...data.settings};
     return true;
@@ -597,6 +607,7 @@ function loadPersistedState() {
 
 function applySettingsUI() {
   const g = id => document.getElementById(id);
+  const alerts = settings.alerts || {};
   g('s-bitrate').value = settings.bitrate;
   g('s-sr').value      = settings.samplerate;
   g('s-sth').value     = settings.silenceThresh;
@@ -607,6 +618,18 @@ function applySettingsUI() {
   g('s-ai').checked    = settings.aiEnabled;
   g('s-aiint').value   = settings.aiInterval;
   g('s-aiconf').value  = settings.aiConfidence;
+  g('s-alert-sil').checked = !!alerts.silenceEnabled;
+  g('s-alert-tg').checked  = !!alerts.telegramEnabled;
+  g('s-tg-token').value    = alerts.telegramBotToken || '';
+  g('s-tg-chat').value     = alerts.telegramChatId || '';
+  g('s-alert-mail').checked = !!alerts.emailEnabled;
+  g('s-mail-host').value    = alerts.smtpHost || '';
+  g('s-mail-port').value    = alerts.smtpPort || 587;
+  g('s-mail-user').value    = alerts.smtpUser || '';
+  g('s-mail-pass').value    = alerts.smtpPass || '';
+  g('s-mail-from').value    = alerts.emailFrom || '';
+  g('s-mail-to').value      = alerts.emailTo || '';
+  g('s-mail-tls').checked   = alerts.smtpTls !== false;
 }
 
 function resetAll() {
@@ -614,7 +637,32 @@ function resetAll() {
   localStorage.removeItem(STORE_KEY);
   recorders=[]; events=[]; jingles=[];
   keywords={music:['playlist','brano','hit','canzone','musica'],talk:['notizie','meteo','traffico','intervista','talk'],break:['spot','pubblicità','promo','break','commercial']};
-  settings={bitrate:'128',samplerate:'44100',silenceThresh:-50,silenceDur:3,silenceAction:'none',outputPath:'C:\\MultiRec\\Recordings\\',filenameFormat:'{recorder}_{date}_{time}_{quality}',aiEnabled:true,aiInterval:30,aiConfidence:70};
+  settings={
+    bitrate:'128',
+    samplerate:'44100',
+    silenceThresh:-50,
+    silenceDur:3,
+    silenceAction:'none',
+    outputPath:'C:\\MultiRec\\Recordings\\',
+    filenameFormat:'{recorder}_{date}_{time}_{quality}',
+    aiEnabled:true,
+    aiInterval:30,
+    aiConfidence:70,
+    alerts:{
+      silenceEnabled:false,
+      telegramEnabled:false,
+      telegramBotToken:'',
+      telegramChatId:'',
+      emailEnabled:false,
+      emailFrom:'',
+      emailTo:'',
+      smtpHost:'',
+      smtpPort:587,
+      smtpUser:'',
+      smtpPass:'',
+      smtpTls:true
+    }
+  };
   applySettingsUI(); renderAll();
   toast('Dati resettati','info');
 }
@@ -635,7 +683,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 function renderAll() {
   renderRecorders();
   renderKeywords();
-  renderJingles();
+  renderReportRules();
   renderReport();
 }
 
@@ -662,28 +710,83 @@ function updateClock() {
   recorders.forEach(r => checkSchedule(r));
 }
 
-function checkSchedule(r) {
-  if (r.status === 'recording' || r.status === 'paused') return;
-  if (r.schedAlways) return;
-  const now = new Date();
-  const dow = now.getDay() === 0 ? 6 : now.getDay()-1;
-  if (!r.schedDays.includes(dow)) return;
+function getScheduleState(r, now = new Date()) {
+  if (r.schedAlways) return { shouldRun: true, slotKey: 'always' };
+  const days = Array.isArray(r.schedDays) ? r.schedDays : [];
+  const start = r.schedStart || '00:00';
+  const end = r.schedEnd || '23:59';
+  const dow = now.getDay() === 0 ? 6 : now.getDay() - 1;
   const hhmm = now.getHours().toString().padStart(2,'0') + ':' + now.getMinutes().toString().padStart(2,'0');
-  if (hhmm >= r.schedStart && hhmm < r.schedEnd && r.status === 'idle') {
-    r.status = 'scheduled';
-    const b = document.getElementById('badge-'+r.id);
-    if (b) { b.textContent='⏰ SCHED'; b.className='status-badge s-scheduled'; }
+
+  if (!days.length || start === end) {
+    return { shouldRun: false, slotKey: `${dow}-${start}-${end}` };
   }
+
+  if (start < end) {
+    return {
+      shouldRun: days.includes(dow) && hhmm >= start && hhmm < end,
+      slotKey: `${dow}-${start}`
+    };
+  }
+
+  const prevDow = dow === 0 ? 6 : dow - 1;
+  const startsToday = days.includes(dow) && hhmm >= start;
+  const continuesFromYesterday = days.includes(prevDow) && hhmm < end;
+  const slotDay = hhmm >= start ? dow : prevDow;
+
+  return {
+    shouldRun: startsToday || continuesFromYesterday,
+    slotKey: `${slotDay}-${start}`
+  };
+}
+
+function checkSchedule(r) {
+  const state = getScheduleState(r);
+
+  if (state.shouldRun) {
+    if ((r.status === 'idle' || r.status === 'scheduled') && !r.schedulePending && r.lastScheduleSlot !== state.slotKey) {
+      r.schedulePending = true;
+      r.status = 'scheduled';
+      renderRecorders();
+      startRec(r.id, { trigger: 'schedule' })
+        .then(() => {
+          r.lastScheduleSlot = state.slotKey;
+          r.schedulePending = false;
+          persist();
+        })
+        .catch(err => {
+          console.error('schedule start error', err);
+          r.status = 'idle';
+          r.schedulePending = false;
+          renderRecorders();
+          persist();
+        });
+    }
+    return;
+  }
+
+  if (r.status === 'recording' && r.startedBySchedule) {
+    stopRec(r.id, { trigger: 'schedule' });
+    return;
+  }
+
+  if (r.status === 'scheduled') {
+    r.status = 'idle';
+    renderRecorders();
+    persist();
+  }
+
+  r.schedulePending = false;
+  r.startedBySchedule = false;
 }
 
 // ── TABS ───────────────────────────────────────────────
 function showTab(name) {
-  ['rec','report','jingles','settings'].forEach(n => {
+  ['rec','report','settings'].forEach(n => {
     document.getElementById('tab-'+n).classList.toggle('active', n===name);
     document.getElementById('page-'+n).classList.toggle('active', n===name);
   });
   if (name==='report') renderReport();
-  if (name==='jingles') renderJingles();
 }
 
 // ── MODALS ─────────────────────────────────────────────
@@ -700,6 +803,7 @@ function openAddModal() {
   document.getElementById('m-sth').value   = settings.silenceThresh;
   document.getElementById('m-sdur').value  = settings.silenceDur;
   document.getElementById('m-sact').value  = settings.silenceAction;
+  document.getElementById('m-outdir').value = settings.outputPath;
   document.getElementById('m-always').checked = false;
   document.getElementById('sched-fields').style.display = 'block';
   document.getElementById('m-start').value = '06:00';
@@ -726,6 +830,7 @@ async function openEditModal(id) {
   document.getElementById('m-sth').value   = r.silenceThresh;
   document.getElementById('m-sdur').value  = r.silenceDur;
   document.getElementById('m-sact').value  = r.silenceAction;
+  document.getElementById('m-outdir').value = r.outputDir || settings.outputPath;
   document.getElementById('m-always').checked = r.schedAlways;
   document.getElementById('sched-fields').style.display = r.schedAlways ? 'none' : 'block';
   document.getElementById('m-start').value = r.schedStart;
@@ -767,6 +872,7 @@ function saveRec() {
     avatarUrl, color: selColor, quality: selQuality,
     sourceId: srcEl.value,
     sourceName: srcEl.selectedOptions[0]?.text || 'Predefinito',
+    outputDir: document.getElementById('m-outdir').value.trim() || settings.outputPath,
     silenceThresh: parseInt(document.getElementById('m-sth').value),
     silenceDur:    parseInt(document.getElementById('m-sdur').value),
     silenceAction: document.getElementById('m-sact').value,
@@ -774,7 +880,15 @@ function saveRec() {
     schedStart:    document.getElementById('m-start').value,
     schedEnd:      document.getElementById('m-end').value,
     schedDays:     days,
-    status:'idle', recSeconds:0, isSilent:false, silenceStarted:null, eventLog:[]
+    status:'idle',
+    recSeconds:0,
+    isSilent:false,
+    silenceStarted:null,
+    silenceAlertSent:false,
+    startedBySchedule:false,
+    schedulePending:false,
+    lastScheduleSlot:null,
+    eventLog:[]
   };
   if (editId) {
     const idx = recorders.findIndex(x=>x.id===editId);
@@ -845,6 +959,58 @@ function renderRecorders() {
   updateReportFilter();
 }
 
+function getSilenceThresholdLinear(rec) {
+  return Math.pow(10, (rec.silenceThresh ?? settings.silenceThresh) / 20);
+}
+
+function maybeSendSilenceAlert(rec, duration, db) {
+  const alerts = settings.alerts || {};
+  if (!alerts.silenceEnabled || rec.silenceAlertSent) return;
+  rec.silenceAlertSent = true;
+
+  if (!wsConnected) {
+    toast('Alert silenzio non inviato: backend offline', 'error');
+    return;
+  }
+
+  wsSend({
+    action: 'silence_alert',
+    rec_id: rec.id,
+    name: rec.name,
+    duration,
+    dbfs: db,
+    alert_config: alerts
+  });
+}
+
+function processSilence(rec, linear, db) {
+  const threshold = getSilenceThresholdLinear(rec);
+  const safeDb = Number.isFinite(db) ? db : (rec.silenceThresh ?? settings.silenceThresh);
+  const silent = linear <= threshold;
+
+  if (silent && !rec.silenceStarted) {
+    rec.silenceStarted = Date.now();
+    rec.silenceAlertSent = false;
+  } else if (!silent && rec.silenceStarted) {
+    const dur = (Date.now() - rec.silenceStarted) / 1000;
+    if (dur >= rec.silenceDur && !rec.silenceAlertSent) {
+      logEv(rec, 'SILENCE', `Silenzio ${dur.toFixed(1)}s → ${safeDb.toFixed(1)} dBFS`);
+      maybeSendSilenceAlert(rec, dur, safeDb);
+    }
+    rec.silenceStarted = null;
+    rec.silenceAlertSent = false;
+  } else if (silent && rec.silenceStarted) {
+    const dur = (Date.now() - rec.silenceStarted) / 1000;
+    if (dur >= rec.silenceDur && !rec.silenceAlertSent) {
+      logEv(rec, 'SILENCE', `Silenzio ${dur.toFixed(1)}s → ${safeDb.toFixed(1)} dBFS`);
+      maybeSendSilenceAlert(rec, dur, safeDb);
+    }
+  }
+
+  return silent;
+}
+
+// ── VU METER ───────────────────────────────────────────
 // ── VU METER ───────────────────────────────────────────
 function initVU(id) {
   const c = document.getElementById('vu-'+id); if(!c) return;
@@ -857,16 +1023,14 @@ function startVU(id, rec) {
   function frame() {
     if (rec.status!=='recording') { updateVU(id,0); return; }
     lv += (Math.random()-0.48)*0.1;
-    lv = Math.max(0.05, Math.min(0.95, lv));
-    const silent = lv < 0.08;
-    updateVU(id, silent ? lv*0.3 : lv);
+    lv = Math.max(0.0001, Math.min(0.95, lv));
+    const db = lv > 0.0001 ? 20 * Math.log10(lv) : -100;
+    const silent = processSilence(rec, lv, db);
+    updateVU(id, silent ? Math.min(lv, getSilenceThresholdLinear(rec)) : lv);
     const sf = document.getElementById('sil-'+id);
-    if (sf) { sf.style.width=(lv*100)+'%'; sf.style.background=silent?'var(--amber)':'var(--green)'; }
-    if (silent && !rec.silenceStarted) { rec.silenceStarted=Date.now(); }
-    else if (!silent && rec.silenceStarted) {
-      const dur=(Date.now()-rec.silenceStarted)/1000;
-      if(dur>=rec.silenceDur) logEv(rec,'SILENCE',`Silenzio ${dur.toFixed(1)}s → ${Math.round(20*Math.log10(lv*0.3))}dBFS`);
-      rec.silenceStarted=null;
+    if (sf) {
+      sf.style.width=(lv*100)+'%';
+      sf.style.background=silent?'var(--amber)':'var(--green)';
     }
     animFrames[id]=requestAnimationFrame(frame);
   }
@@ -889,30 +1053,44 @@ function updateVU(id, lv) {
 }
 
 // ── RECORDER CONTROLS ──────────────────────────────────
-async function startRec(id) {
+async function startRec(id, opts={}) {
   const r = recorders.find(x=>x.id===id); if(!r) return;
+  if (r.status === 'recording' || r.schedulePending && opts.trigger !== 'schedule') return;
 
-  if (wsConnected) {
-    // Usa il server backend per la cattura reale (Dante, ASIO, WDM, ecc.)
-    const dev = allDevices.find(d => String(d.index) === String(r.sourceId));
-    wsSend({
-      action:       'start',
-      rec_id:       r.id,
-      name:         r.name,
-      device_index: dev ? dev.index : null,
-      samplerate:   dev ? dev.samplerate : 44100,
-      channels:     dev ? dev.channels : 2,
-      quality:      r.quality
-    });
-  } else {
-    // Fallback browser
-    try {
+  try {
+    if (wsConnected) {
+      const dev = allDevices.find(d => String(d.index) === String(r.sourceId));
+      wsSend({
+        action: 'start',
+        rec_id: r.id,
+        name: r.name,
+        device_index: dev ? dev.index : null,
+        samplerate: dev ? dev.samplerate : 44100,
+        channels: dev ? dev.channels : 2,
+        quality: r.quality,
+        output_dir: r.outputDir || settings.outputPath,
+        filename_format: settings.filenameFormat,
+        source_name: r.sourceName || 'source'
+      });
+    } else {
       const constraints = {audio: r.sourceId && r.sourceId!=='default' ? {deviceId:{exact:r.sourceId}} : true};
       streams[id] = await navigator.mediaDevices.getUserMedia(constraints);
-    } catch(e) { /* demo mode */ }
+    }
+  } catch(e) {
+    r.status='idle';
+    r.schedulePending=false;
+    renderRecorders();
+    persist();
+    toast('Errore avvio '+r.name+': '+(e.message||e), 'error');
+    throw e;
   }
 
-  r.status='recording'; r.recSeconds=0;
+  r.status='recording';
+  r.startedBySchedule = opts.trigger === 'schedule';
+  r.schedulePending = false;
+  r.silenceStarted = null;
+  r.silenceAlertSent = false;
+  r.recSeconds=0;
   recTimers[id] = setInterval(()=>{
     r.recSeconds++;
     const el=document.getElementById('tmr-'+id);
@@ -922,26 +1100,30 @@ async function startRec(id) {
     const badge=document.getElementById('badge-'+id);
     if(badge){badge.textContent='⏺ REC';badge.className='status-badge s-recording';}
   },1000);
-  logEv(r,'START',`${r.quality} · ${r.sourceName}`);
+  logEv(r,'START',`${r.quality} · ${r.sourceName} · ${r.outputDir || settings.outputPath}`);
   startVU(id,r);
   startContentSim(id,r);
   renderRecorders();
   persist();
-  toast(r.name+': registrazione avviata','success');
+  toast(r.name+': registrazione avviata'+(r.startedBySchedule?' (schedulata)':''),'success');
 }
 
-function stopRec(id) {
+function stopRec(id, opts={}) {
   const r=recorders.find(x=>x.id===id); if(!r) return;
   clearInterval(recTimers[id]);
   if(animFrames[id]) cancelAnimationFrame(animFrames[id]);
   if(contTimers[id]) clearInterval(contTimers[id]);
   if(streams[id]){streams[id].getTracks().forEach(t=>t.stop());delete streams[id];}
   if(wsConnected) wsSend({action:'stop', rec_id:id});
-  logEv(r,'STOP',`Durata: ${fmtTime(r.recSeconds)} · ${r.quality}`);
+  logEv(r,'STOP',`Durata: ${fmtTime(r.recSeconds)} · ${r.quality}${opts.trigger==='schedule'?' · fine schedulazione':''}`);
   r.status='idle';
+  r.schedulePending=false;
+  r.startedBySchedule=false;
+  r.silenceStarted=null;
+  r.silenceAlertSent=false;
   renderRecorders();
   persist();
-  toast(r.name+': fermato','info');
+  toast(r.name+(opts.trigger==='schedule'?': stop schedulato':': fermato'),'info');
 }
 
 function pauseRec(id) {
@@ -1009,6 +1191,10 @@ function startContentSim(id, r) {
       const type=types[Math.floor(Math.random()*types.length)];
       const det=details[type][Math.floor(Math.random()*details[type].length)];
       logEv(r,type,det,65+Math.floor(Math.random()*30));
+    }
+    if(reportRules.length && Math.random()<0.2){
+      const fakeText = 'inizio pubblicità spot locale fine pubblicità apertura programma sigla';
+      applyReportRulesToRecorder(r, fakeText);
     }
   },15000+Math.random()*15000);
 }
@@ -1085,6 +1271,14 @@ function clearEvents() {
   events=[]; renderReport(); persist(); toast('Log svuotato','info');
 }
 
+function applyReportRulesToRecorder(rec, text) {
+  const matches = parseTextWithReportRules(text);
+  matches.forEach(m => {
+    logEv(rec, m.type, `${m.label} · da "${m.startWord}" a "${m.endWord}"`);
+  });
+  return matches;
+}
+
 // ── EXPORT ─────────────────────────────────────────────
 function getFiltered() {
   const fRec=document.getElementById('f-rec').value;
@@ -1127,58 +1321,13 @@ function exportPDF() {
   toast('PDF esportato!','success');
 }
 
-// ── JINGLES ────────────────────────────────────────────
-function openJingleModal() {
-  jingleFileData=null;
-  document.getElementById('j-name').value='';
-  document.getElementById('j-notes').value='';
-  document.getElementById('j-conf').value=75;
-  document.getElementById('j-conf-val').textContent='75%';
-  document.getElementById('j-preview').innerHTML='<div style="font-size:24px;margin-bottom:6px;">🎵</div><div style="font-size:12px;color:var(--text3);">Clicca per caricare · .wav .mp3 .ogg</div>';
-  openModal('modal-jingle');
-}
-
-function loadJingleFile(input) {
-  const file=input.files[0]; if(!file) return;
-  jingleFileData={name:file.name,size:file.size};
-  document.getElementById('j-preview').innerHTML=`<div style="font-size:20px;">✅</div><div style="font-size:13px;font-weight:600;">${file.name}</div><div style="font-size:11px;color:var(--text3);">${(file.size/1024).toFixed(1)} KB</div>`;
-}
-
-function saveJingle() {
-  const name=document.getElementById('j-name').value.trim();
-  if(!name){toast('Inserisci un nome','error');return;}
-  jingles.push({id:'j_'+Date.now(),name,type:document.getElementById('j-type').value,
-    notes:document.getElementById('j-notes').value,
-    confidence:document.getElementById('j-conf').value,
-    fileName:jingleFileData?.name||null,fileSize:jingleFileData?.size||null,
-    loaded:!!jingleFileData,addedAt:new Date().toLocaleString('it-IT')});
-  closeModal('modal-jingle');
-  renderJingles(); persist();
-  toast('Jingle "'+name+'" aggiunto','success');
-}
-
-function renderJingles() {
-  const el=document.getElementById('jingles-list'); if(!el) return;
-  if(!jingles.length){
-    el.innerHTML='<div class="empty"><div class="ico">🎵</div><p>Nessun jingle nel database.<br>Aggiungi file audio di riferimento per il riconoscimento automatico.</p></div>';
-    return;
-  }
-  el.innerHTML=jingles.map(j=>`
-    <div class="jingle-item">
-      <div style="font-size:18px;">${j.loaded?'🎵':'⚠️'}</div>
-      <div class="jingle-info">
-        <div class="jingle-name">${j.name} <span class="et-badge et-${j.type}" style="font-size:10px;margin-left:4px;">${j.type}</span></div>
-        <div class="jingle-meta">${j.loaded?'📁 '+j.fileName+' · '+(j.fileSize/1024).toFixed(1)+' KB':'Nessun file'} · Conf.min: ${j.confidence}% · ${j.addedAt}</div>
-        ${j.notes?`<div style="font-size:11px;color:var(--text2);margin-top:2px;">${j.notes}</div>`:''}
-      </div>
-      <button class="btn btn-danger btn-sm" onclick="delJingle('${j.id}')">🗑</button>
-    </div>`).join('');
-}
-
-function delJingle(id) {
-  jingles=jingles.filter(j=>j.id!==id);
-  renderJingles(); persist(); toast('Jingle rimosso','info');
-}
+// ── JINGLES RIMOSSO ─────────────────────────────────────
+function renderJingles() {}
+function openJingleModal() {}
+function saveJingle() {}
+function delJingle() {}
+function syncJinglesToServer() {}
+function applyDetectedPresetToLogs() {}
 
 // ── KEYWORDS ───────────────────────────────────────────
 function renderKeywords() {
@@ -1202,6 +1351,133 @@ function rmKw(type,kw) {
   renderKeywords(); persist();
 }
 
+
+function normalizeRuleText(v) {
+  return (v || '').toString().trim().toLowerCase();
+}
+
+function addReportRule() {
+  const startWord = normalizeRuleText(document.getElementById('rr-start').value);
+  const endWord = normalizeRuleText(document.getElementById('rr-end').value);
+  const type = document.getElementById('rr-type').value;
+  const label = document.getElementById('rr-label').value.trim() || startWord + ' -> ' + endWord;
+
+  if (!startWord || !endWord) {
+    toast('Inserisci parola iniziale e finale', 'error');
+    return;
+  }
+
+  reportRules.push({
+    id: 'rr_' + Date.now(),
+    startWord,
+    endWord,
+    type,
+    label
+  });
+
+  document.getElementById('rr-start').value = '';
+  document.getElementById('rr-end').value = '';
+  document.getElementById('rr-label').value = '';
+
+  renderReportRules();
+  persist();
+  toast('Regola report aggiunta', 'success');
+}
+
+function delReportRule(id) {
+  reportRules = reportRules.filter(r => r.id !== id);
+  renderReportRules();
+  persist();
+  toast('Regola report rimossa', 'info');
+}
+
+function renderReportRules() {
+  const el = document.getElementById('report-rules-list');
+  if (!el) return;
+
+  if (!reportRules.length) {
+    el.innerHTML = '<div class="empty" style="padding:20px 10px;"><p>Nessuna regola report configurata.</p></div>';
+    return;
+  }
+
+  el.innerHTML = reportRules.map(r => `
+    <div class="jingle-item">
+      <div style="font-size:18px;">🧭</div>
+      <div class="jingle-info">
+        <div class="jingle-name">${r.label} <span class="et-badge et-${r.type}" style="font-size:10px;margin-left:4px;">${r.type}</span></div>
+        <div class="jingle-meta">Da: "${r.startWord}" · A: "${r.endWord}"</div>
+      </div>
+      <button class="btn btn-danger btn-sm" onclick="delReportRule('${r.id}')">🗑</button>
+    </div>
+  `).join('');
+}
+
+function escapeHtml(v) {
+  return (v || '').toString()
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+function parseTextWithReportRules(text) {
+  const src = (text || '').toString();
+  const lower = src.toLowerCase();
+  const matches = [];
+
+  reportRules.forEach(rule => {
+    let fromIndex = 0;
+
+    while (fromIndex < lower.length) {
+      const startIdx = lower.indexOf(rule.startWord, fromIndex);
+      if (startIdx < 0) break;
+
+      const endSearchFrom = startIdx + rule.startWord.length;
+      const endIdx = lower.indexOf(rule.endWord, endSearchFrom);
+      if (endIdx < 0) break;
+
+      const blockEnd = endIdx + rule.endWord.length;
+      const snippet = src.slice(startIdx, blockEnd).trim();
+
+      matches.push({
+        id: rule.id,
+        type: rule.type,
+        label: rule.label,
+        startWord: rule.startWord,
+        endWord: rule.endWord,
+        text: snippet
+      });
+
+      fromIndex = blockEnd;
+    }
+  });
+
+  return matches;
+}
+
+function testReportRules() {
+  const text = document.getElementById('rr-test-text').value;
+  const out = document.getElementById('rr-test-results');
+  const matches = parseTextWithReportRules(text);
+
+  if (!matches.length) {
+    out.innerHTML = '<div class="empty" style="padding:18px 10px;"><p>Nessun blocco trovato nel testo.</p></div>';
+    return;
+  }
+
+  out.innerHTML = matches.map((m, i) => `
+    <div class="jingle-item">
+      <div style="font-size:18px;">${i + 1}</div>
+      <div class="jingle-info">
+        <div class="jingle-name">${escapeHtml(m.label)} <span class="et-badge et-${m.type}" style="font-size:10px;margin-left:4px;">${m.type}</span></div>
+        <div class="jingle-meta">Da: "${escapeHtml(m.startWord)}" · A: "${escapeHtml(m.endWord)}"</div>
+        <div style="font-size:12px;color:var(--text2);margin-top:4px;">${escapeHtml(m.text)}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
 // ── SETTINGS ───────────────────────────────────────────
 function saveSettings() {
   settings={
@@ -1214,7 +1490,21 @@ function saveSettings() {
     filenameFormat:document.getElementById('s-fmt').value,
     aiEnabled:     document.getElementById('s-ai').checked,
     aiInterval:    parseInt(document.getElementById('s-aiint').value),
-    aiConfidence:  parseInt(document.getElementById('s-aiconf').value)
+    aiConfidence:  parseInt(document.getElementById('s-aiconf').value),
+    alerts:{
+      silenceEnabled: document.getElementById('s-alert-sil').checked,
+      telegramEnabled: document.getElementById('s-alert-tg').checked,
+      telegramBotToken: document.getElementById('s-tg-token').value.trim(),
+      telegramChatId: document.getElementById('s-tg-chat').value.trim(),
+      emailEnabled: document.getElementById('s-alert-mail').checked,
+      emailFrom: document.getElementById('s-mail-from').value.trim(),
+      emailTo: document.getElementById('s-mail-to').value.trim(),
+      smtpHost: document.getElementById('s-mail-host').value.trim(),
+      smtpPort: parseInt(document.getElementById('s-mail-port').value || '587'),
+      smtpUser: document.getElementById('s-mail-user').value.trim(),
+      smtpPass: document.getElementById('s-mail-pass').value,
+      smtpTls: document.getElementById('s-mail-tls').checked
+    }
   };
   persist(); toast('Impostazioni salvate ✓','success');
 }

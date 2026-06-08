@@ -1,0 +1,454 @@
+﻿<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>MultiRec Video</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{
+  --bg:#101418;
+  --panel:#171d23;
+  --panel2:#202832;
+  --text:#eef3f7;
+  --muted:#9cacba;
+  --line:#33404c;
+  --accent:#36c275;
+  --danger:#f05a5a;
+  --warn:#e9b949;
+}
+*{box-sizing:border-box}
+body{margin:0;background:linear-gradient(135deg,#0d1115,#18202a);color:var(--text);font-family:Segoe UI,Arial,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:24px}
+h1{margin:0 0 18px;font-size:28px}
+.grid{display:grid;grid-template-columns:420px 1fr;gap:18px}
+.card{background:rgba(23,29,35,.96);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:0 18px 60px rgba(0,0,0,.28)}
+label{display:block;font-size:12px;color:var(--muted);margin:12px 0 6px}
+select,input{width:100%;background:#0f1419;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:10px;font-size:14px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+button{border:0;border-radius:10px;padding:11px 15px;font-weight:700;cursor:pointer;color:#07100b;background:var(--accent)}
+button.secondary{background:#d7e1ea;color:#121820}
+button.danger{background:var(--danger);color:#fff}
+button:disabled{opacity:.45;cursor:not-allowed}
+.previewBox{position:relative;background:#06080a;border-radius:14px;min-height:420px;display:flex;align-items:center;justify-content:center;overflow:hidden;border:1px solid var(--line)}
+.previewBox.rec{border-color:var(--danger);box-shadow:0 0 0 2px rgba(240,90,90,.28)}
+.previewBox img{width:100%;height:100%;object-fit:contain;display:block}
+.badge{position:absolute;top:14px;left:14px;background:#27313b;color:var(--text);border:1px solid var(--line);border-radius:999px;padding:7px 11px;font-size:12px;font-weight:800}
+.badge.rec{background:var(--danger);border-color:var(--danger);color:#fff}
+.small{font-size:12px;color:var(--muted);line-height:1.45}
+.log{white-space:pre-wrap;background:#0b0f13;border:1px solid var(--line);border-radius:10px;padding:12px;min-height:92px;color:#cbd6df;font-size:12px;margin-top:12px}
+.check{display:flex;gap:8px;align-items:center;margin-top:12px;color:var(--muted);font-size:13px}
+.check input{width:auto}
+.meter{height:9px;background:#0d1115;border:1px solid var(--line);border-radius:999px;overflow:hidden;margin-top:8px}
+.meter span{display:block;height:100%;width:0%;background:linear-gradient(90deg,var(--accent),var(--warn),var(--danger))}
+@media(max-width:900px){.grid{grid-template-columns:1fr}.previewBox{min-height:280px}.row,.row3{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>MultiRec Video</h1>
+
+  <div class="grid">
+    <div class="card">
+      <div class="small">
+        La qualita dipende dalla modalita reale con cui la sorgente viene aperta.
+        Usa "Analizza sorgente", poi imposta risoluzione, fps e formato ingresso coerenti con la scheda.
+      </div>
+
+      <label>Sorgente video DirectShow</label>
+      <select id="video"></select>
+
+      <div class="row">
+        <div>
+          <label>Formato file</label>
+          <select id="format">
+            <option value="mp4">MP4</option>
+            <option value="mov">MOV</option>
+            <option value="mkv">MKV</option>
+            <option value="ts">TS</option>
+          </select>
+        </div>
+        <div>
+          <label>Qualita REC</label>
+          <select id="quality">
+            <option value="broadcast">Broadcast alta qualita</option>
+            <option value="standard">Standard</option>
+            <option value="high">Alta qualita</option>
+            <option value="archive">Archivio</option>
+            <option value="proxy">Proxy leggero</option>
+          </select>
+        </div>
+      </div>
+
+      <label>Cartella destinazione</label>
+      <input id="outputDir" placeholder="C:\Registrazioni">
+
+      <div class="row3">
+        <div>
+          <label>Risoluzione ingresso</label>
+          <select id="inputSize">
+            <option value="auto">Auto</option>
+            <option value="1920x1080">1920x1080</option>
+            <option value="1280x720">1280x720</option>
+            <option value="720x576">720x576 PAL</option>
+            <option value="720x480">720x480 NTSC</option>
+          </select>
+        </div>
+        <div>
+          <label>FPS ingresso</label>
+          <select id="inputFps">
+            <option value="auto">Auto</option>
+            <option value="50">50p / 50 fps</option>
+            <option value="25">25p / 50i</option>
+            <option value="30">30p</option>
+            <option value="59.94">59.94p</option>
+            <option value="29.97">29.97p / 59.94i</option>
+          </select>
+        </div>
+        <div>
+          <label>Formato ingresso</label>
+          <select id="inputFormat">
+            <option value="auto">Auto</option>
+            <option value="yuyv422">YUYV 4:2:2</option>
+            <option value="uyvy422">UYVY 4:2:2</option>
+            <option value="nv12">NV12</option>
+            <option value="mjpeg">MJPEG</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row3">
+        <div>
+          <label>Deinterlace REC</label>
+          <select id="deinterlaceRecord">
+            <option value="0">No</option>
+            <option value="1">Si, per 50i/59.94i</option>
+          </select>
+        </div>
+        <div>
+          <label>Audio bitrate REC</label>
+          <select id="audioBitrate">
+            <option value="320k">320k alta</option>
+            <option value="256k">256k</option>
+            <option value="192k">192k</option>
+          </select>
+        </div>
+        <div>
+          <label>Audio sample rate</label>
+          <select id="audioRate">
+            <option value="48000">48 kHz broadcast</option>
+            <option value="44100">44.1 kHz</option>
+          </select>
+        </div>
+      </div>
+
+      <label>Audio da registrare</label>
+      <select id="audioMode">
+        <option value="none">Nessun audio</option>
+        <option value="external">Audio esterno / de-embedded</option>
+      </select>
+
+      <label>Sorgente audio FFmpeg</label>
+      <select id="audio"></select>
+
+      <div class="row3">
+        <div>
+          <label>Delay audio in REC, ms (- = audio anticipato)</label>
+          <input id="recAudioDelay" type="number" min="-10000" max="10000" step="10" value="0">
+        </div>
+        <div>
+          <label>Delay video in REC, ms</label>
+          <input id="videoDelay" type="number" min="0" max="10000" step="10" value="0">
+        </div>
+        <div>
+          <label>Preview durante REC</label>
+          <select id="previewWhileRec">
+            <option value="no">No, piu stabile</option>
+            <option value="yes">Si, se la scheda lo permette</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="btns">
+        <button class="secondary" onclick="loadSources()">Rileva sorgenti</button>
+        <button class="secondary" onclick="startPreview()">Preview video</button>
+        <button class="secondary" onclick="stopPreview()">Stop preview</button>
+      </div>
+
+      <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+
+      <div class="small">
+        Monitor audio: il tasto Ascolta audio usa direttamente la sorgente scelta in "Sorgente audio FFmpeg".
+      </div>
+      <label>Preview audio assegnata</label>
+      <div class="small">Ascolterai la sorgente audio FFmpeg selezionata sopra. Se cambi sorgente, premi di nuovo Ascolta audio.</div>
+
+      <div class="row">
+        <div>
+          <label>Delay ascolto audio, ms</label>
+          <input id="monitorDelay" type="number" min="0" max="10000" step="10" value="0">
+        </div>
+        <div>
+          <label>Volume monitor</label>
+          <input id="monitorGain" type="number" min="0" max="2" step="0.1" value="1">
+        </div>
+      </div>
+
+      <div class="meter"><span id="meter"></span></div>
+      <audio id="audioPreview" controls style="width:100%;margin-top:10px"></audio>
+
+      <div class="btns">
+        <button class="secondary" onclick="startAudioMonitor()">Ascolta audio assegnato</button>
+        <button class="secondary" onclick="stopAudioMonitor()">Stop audio</button>
+      </div>
+
+      <div class="btns">
+        <button id="recBtn" onclick="startRec()">REC</button>
+        <button id="stopBtn" class="danger" onclick="stopRec()" disabled>STOP</button>
+      </div>
+
+      <div id="status" class="log">Server: http://127.0.0.1:8091</div>
+    </div>
+
+    <div class="card">
+      <div id="previewBox" class="previewBox">
+        <div id="badge" class="badge">PREVIEW OFF</div>
+        <img id="preview" alt="">
+      </div>
+      <div class="small" style="margin-top:12px">
+        Se la registrazione non parte con preview attiva, lascia "Preview durante REC" su "No".
+        Molte sorgenti DirectShow non possono essere aperte due volte.
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = 'http://127.0.0.1:8091';
+let currentRec = null;
+let audioCtx = null;
+let audioStream = null;
+let audioSource = null;
+let delayNode = null;
+let gainNode = null;
+let analyser = null;
+let meterTimer = null;
+
+function $(id){ return document.getElementById(id); }
+
+function log(msg){
+  $('status').textContent = msg;
+}
+
+function opt(value, label){
+  const o = document.createElement('option');
+  o.value = value;
+  o.textContent = label || value;
+  return o;
+}
+
+async function loadSources(){
+  log('Rilevo sorgenti FFmpeg...');
+  const r = await fetch(API + '/api/sources');
+  const data = await r.json();
+  if(!data.ok) throw new Error(data.error || 'Errore sorgenti');
+
+  $('video').innerHTML = '';
+  $('audio').innerHTML = '';
+
+  for(const v of data.video || []) $('video').appendChild(opt(v));
+  for(const a of data.audio || []) $('audio').appendChild(opt(a));
+
+  if(data.default_output_dir && !$('outputDir').value) $('outputDir').value = data.default_output_dir;
+
+  log('Sorgenti video: ' + (data.video || []).length + '\nSorgenti audio FFmpeg: ' + (data.audio || []).length);
+}
+
+function startPreview(){
+  const video = $('video').value;
+  if(!video){ log('Seleziona una sorgente video.'); return; }
+  $('preview').src = API + '/preview.mjpg?video=' + encodeURIComponent(video) + '&t=' + Date.now();
+  $('badge').textContent = 'SEGNALE IN INGRESSO';
+  $('badge').className = 'badge';
+}
+
+function stopPreview(){
+  $('preview').src = '';
+  if(!currentRec){
+    $('badge').textContent = 'PREVIEW OFF';
+    $('badge').className = 'badge';
+  }
+}
+
+function setRecUi(active){
+  $('recBtn').disabled = active;
+  $('stopBtn').disabled = !active;
+  $('previewBox').classList.toggle('rec', active);
+  $('badge').textContent = active ? 'REC' : ($('preview').src ? 'SEGNALE IN INGRESSO' : 'PREVIEW OFF');
+  $('badge').className = active ? 'badge rec' : 'badge';
+}
+
+async function startRec(){
+  const keepPreview = $('previewWhileRec').value === 'yes';
+
+  if(!keepPreview){
+    stopPreview();
+    await new Promise(r => setTimeout(r, 350));
+  }
+
+  const payload = {
+    video: $('video').value,
+    format: $('format').value,
+    quality: $('quality').value,
+    output_dir: $('outputDir').value,
+    audio_mode: $('audioMode').value,
+    audio: $('audio').value,
+    audio_delay_ms: Number($('recAudioDelay').value || 0),
+    video_delay_ms: Number($('videoDelay').value || 0),
+    input_size: $('inputSize').value,
+    input_fps: $('inputFps').value,
+    input_format: $('inputFormat').value,
+    deinterlace_record: $('deinterlaceRecord').value,
+    audio_bitrate: $('audioBitrate').value,
+    audio_rate: $('audioRate').value
+  };
+
+  if(!payload.video){ log('Seleziona una sorgente video.'); return; }
+
+  log('Avvio registrazione...');
+  const r = await fetch(API + '/api/start', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify(payload)
+  });
+  const data = await r.json();
+
+  if(!data.ok){
+    log('ERRORE REC:\n' + (data.error || 'Errore sconosciuto'));
+    setRecUi(false);
+    return;
+  }
+
+  currentRec = data.id;
+  setRecUi(true);
+  log('REC attiva\nFile: ' + data.file + '\nLog FFmpeg: ' + data.log + '\n\nCOMANDO FFMPEG REALE:\n' + (data.cmd || 'Comando non disponibile'));
+
+  if(keepPreview && !$('preview').src) startPreview();
+}
+
+async function stopRec(){
+  if(!currentRec){ return; }
+
+  log('Stop registrazione...');
+  const id = currentRec;
+  currentRec = null;
+
+  const r = await fetch(API + '/api/stop', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({id})
+  });
+  const data = await r.json();
+
+  setRecUi(false);
+
+  if(!data.ok){
+    log('ERRORE STOP:\n' + (data.error || 'Errore sconosciuto'));
+    return;
+  }
+
+  log('Registrazione fermata\nDurata: ' + data.duration + ' sec\nFile: ' + data.file + '\nLog FFmpeg: ' + data.log);
+}
+
+async function loadBrowserAudio(){
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    log('Il browser non supporta la preview audio.');
+    return;
+  }
+
+  try{
+    const tmp = await navigator.mediaDevices.getUserMedia({audio:true, video:false});
+    tmp.getTracks().forEach(t => t.stop());
+  }catch(e){
+    log('Permesso microfono negato: ' + e.message);
+    return;
+  }
+
+  const devices = await navigator.mediaDevices.enumerateDevices();
+  const audios = devices.filter(d => d.kind === 'audioinput');
+
+  $('browserAudio').innerHTML = '';
+  audios.forEach((d, i) => $('browserAudio').appendChild(opt(d.deviceId, d.label || ('Audio input ' + (i+1)))));
+
+  log('Sorgenti audio browser: ' + audios.length);
+}
+
+async function startAudioMonitor(){
+  const audio = $('audio').value;
+  if(!audio){
+    log('Seleziona prima una sorgente in "Sorgente audio FFmpeg".');
+    return;
+  }
+
+  const monitorDelay = Number($('monitorDelay').value || 0);
+  const recDelay = Number($('recAudioDelay').value || 0);
+  const delay = monitorDelay > 0 ? monitorDelay : recDelay;
+
+  log('Avvio ascolto audio assegnato con ffplay...');
+  const r = await fetch(API + '/api/audio_monitor/start', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({audio, delay_ms: delay})
+  });
+
+  const data = await r.json();
+  if(!data.ok){
+    log('ERRORE ASCOLTO AUDIO:\n' + (data.error || 'Errore sconosciuto'));
+    return;
+  }
+
+  log('Ascolto audio assegnato attivo:\n' + data.audio + '\nDelay: ' + data.delay_ms + ' ms\nPer fermare premi Stop audio.');
+}
+
+async function stopAudioMonitor(){
+  await fetch(API + '/api/audio_monitor/stop', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({})
+  }).catch(() => {});
+  log('Ascolto audio fermato.');
+}
+
+function previewIsActive(){
+  const img = $('preview');
+  return !!(img && img.src);
+}
+
+function restartPreviewIfActive(){
+  if(currentRec) return;
+  if(previewIsActive()){
+    stopPreview();
+    setTimeout(() => startPreview(false), 250);
+  }
+}
+
+
+window.addEventListener('load', async () => {
+  try{ await loadSources(); }catch(e){ log('Errore server/sorgenti:\n' + e.message); }
+
+  [
+    'inputSize',
+    'inputFps',
+    'inputFormat',
+    'previewSize',
+    'previewFps',
+    'previewDeint'
+  ].forEach(id => {
+    const el = $(id);
+    if(el) el.addEventListener('change', restartPreviewIfActive);
+  });
+});
+</script>
+</body>
+</html>

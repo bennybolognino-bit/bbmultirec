@@ -1,0 +1,36 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" width="720" height="220" viewBox="0 0 720 220">
+  <defs>
+    <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#00e0ff"/>
+      <stop offset="45%" stop-color="#20f08b"/>
+      <stop offset="100%" stop-color="#ffcc4d"/>
+    </linearGradient>
+    <linearGradient id="g2" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#111827"/>
+      <stop offset="100%" stop-color="#05070a"/>
+    </linearGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="6" result="blur"/>
+      <feColorMatrix in="blur" type="matrix" values="0 0 0 0 0.0 0 0 0 0 0.9 0 0 0 0 1.0 0 0 0 .65 0"/>
+      <feMerge>
+        <feMergeNode/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <rect width="720" height="220" rx="38" fill="url(#g2)"/>
+  <path d="M40 160 C120 70, 190 185, 270 95 S430 115, 505 70 S620 40, 680 100" fill="none" stroke="url(#g1)" stroke-width="8" opacity=".9" filter="url(#glow)"/>
+  <path d="M55 172 C130 95, 190 200, 285 125 S440 140, 525 92 S625 70, 675 128" fill="none" stroke="#ffffff" stroke-width="2" opacity=".25"/>
+
+  <g transform="translate(52 42)">
+    <rect x="0" y="0" width="132" height="132" rx="30" fill="#0b1118" stroke="url(#g1)" stroke-width="5"/>
+    <circle cx="104" cy="30" r="11" fill="#ff3b3b"/>
+    <path d="M31 39 h42 c18 0 31 11 31 27 0 10-5 18-14 22 13 4 21 14 21 28 0 19-15 31-37 31 H31 Z" fill="url(#g1)" opacity=".95"/>
+    <path d="M52 61 h20 c8 0 13 5 13 12s-5 12-13 12H52Zm0 43h25c9 0 15 6 15 14s-6 14-15 14H52Z" fill="#071016"/>
+  </g>
+
+  <text x="210" y="92" font-family="Segoe UI, Arial, sans-serif" font-size="44" font-weight="800" fill="#f3f7fb">BB Multirec</text>
+  <text x="210" y="138" font-family="Segoe UI, Arial, sans-serif" font-size="42" font-weight="800" fill="url(#g1)">Video</text>
+  <text x="212" y="168" font-family="Segoe UI, Arial, sans-serif" font-size="18" font-weight="600" fill="#9fb1c3">multi source recording · preview · broadcast capture</text>
+</svg>

@@ -1,0 +1,217 @@
+﻿import json
+import re
+import subprocess
+import time
+import uuid
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+ROOT = Path(__file__).resolve().parent
+OUT_DIR = ROOT / "VideoRecordings"
+OUT_DIR.mkdir(exist_ok=True)
+
+HOST = "127.0.0.1"
+PORT = 8787
+
+recordings = {}
+
+def run_ffmpeg(args, timeout=10):
+    try:
+        p = subprocess.run(["ffmpeg", *args], capture_output=True, text=True, timeout=timeout)
+        return p.stdout + "\n" + p.stderr
+    except Exception as exc:
+        return str(exc)
+
+def list_dshow_devices():
+    raw = run_ffmpeg(["-hide_banner", "-list_devices", "true", "-f", "dshow", "-i", "dummy"])
+    video = []
+    audio = []
+    current = None
+
+    for line in raw.splitlines():
+        if "DirectShow video devices" in line:
+            current = "video"
+            continue
+        if "DirectShow audio devices" in line:
+            current = "audio"
+            continue
+
+        new_fmt = re.search(r'"([^"]+)"\s+\((video|audio)\)', line)
+        if new_fmt:
+            name = new_fmt.group(1)
+            kind = new_fmt.group(2)
+            if kind == "video":
+                video.append({"kind": "dshow_video", "name": name})
+            else:
+                audio.append({"kind": "dshow_audio", "name": name})
+            continue
+
+        old_fmt = re.search(r'"([^"]+)"', line)
+        if old_fmt and current:
+            name = old_fmt.group(1)
+            if current == "video":
+                video.append({"kind": "dshow_video", "name": name})
+            elif current == "audio":
+                audio.append({"kind": "dshow_audio", "name": name})
+
+    return video, audio, raw
+
+def dshow_input(video_name, audio_mode, audio_name):
+    if audio_mode == "external" and audio_name:
+        return ["-f", "dshow", "-rtbufsize", "512M", "-i", f"video={video_name}:audio={audio_name}"]
+    return ["-f", "dshow", "-rtbufsize", "512M", "-i", f"video={video_name}"]
+
+def start_recording(cfg):
+    rec_id = str(uuid.uuid4())
+    name = re.sub(r"[^a-zA-Z0-9_-]+", "_", cfg.get("name") or "video")
+    ts = time.strftime("%Y%m%d_%H%M%S")
+    out = OUT_DIR / f"{name}_{ts}.mp4"
+
+    video_name = cfg.get("video_name", "")
+    audio_mode = cfg.get("audio_mode", "embedded")
+    audio_name = cfg.get("audio_name", "")
+
+    if not video_name:
+        raise ValueError("Sorgente video mancante")
+
+    cmd = [
+        "ffmpeg", "-y",
+        *dshow_input(video_name, audio_mode, audio_name),
+        "-c:v", "libx264",
+        "-preset", "veryfast",
+        "-crf", str(cfg.get("crf", 20)),
+        "-pix_fmt", "yuv420p",
+    ]
+
+    if audio_mode == "external" and audio_name:
+        cmd += ["-c:a", "aac", "-b:a", "192k"]
+    else:
+        cmd += ["-an"]
+
+    cmd += [str(out)]
+
+    p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+    recordings[rec_id] = {"process": p, "file": str(out), "cmd": cmd, "started": time.time()}
+    return {"id": rec_id, "file": str(out), "cmd": cmd}
+
+def stop_recording(rec_id):
+    rec = recordings.pop(rec_id, None)
+    if not rec:
+        return {"ok": False, "error": "rec non trovata"}
+
+    p = rec["process"]
+    try:
+        p.stdin.write("q\n")
+        p.stdin.flush()
+        p.wait(timeout=8)
+    except Exception:
+        p.kill()
+
+    return {"ok": True, "file": rec["file"]}
+
+class Handler(BaseHTTPRequestHandler):
+    def send_json(self, data, code=200):
+        body = json.dumps(data).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Access-Control-Allow-Methods", "GET,POST,OPTIONS")
+        self.end_headers()
+
+    def do_GET(self):
+        parsed = urlparse(self.path)
+
+        if parsed.path == "/api/sources":
+            video, audio, raw = list_dshow_devices()
+            self.send_json({
+                "dshow_video": video,
+                "dshow_audio": audio,
+                "decklink_available": False,
+                "ndi_native_available": False,
+                "note": "NDI disponibile tramite NDI Webcam Video 1-4. Blackmagic richiede ffmpeg con DeckLink.",
+                "raw": raw
+            })
+            return
+
+        if parsed.path == "/preview.mjpg":
+            qs = parse_qs(parsed.query)
+            video_name = qs.get("video_name", [""])[0]
+            audio_mode = qs.get("audio_mode", ["embedded"])[0]
+            audio_name = qs.get("audio_name", [""])[0]
+
+            if not video_name:
+                self.send_json({"error": "Sorgente video mancante"}, 400)
+                return
+
+            cmd = [
+                "ffmpeg", "-hide_banner", "-loglevel", "error",
+                *dshow_input(video_name, audio_mode, audio_name),
+                "-an",
+                "-vf", "scale=960:-1",
+                "-r", "15",
+                "-f", "mjpeg",
+                "-q:v", "5",
+                "pipe:1"
+            ]
+
+            self.send_response(200)
+            self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=frame")
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.end_headers()
+
+            p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            try:
+                buf = b""
+                while True:
+                    chunk = p.stdout.read(4096)
+                    if not chunk:
+                        break
+                    buf += chunk
+                    while b"\xff\xd9" in buf:
+                        idx = buf.index(b"\xff\xd9") + 2
+                        jpg = buf[:idx]
+                        buf = buf[idx:]
+                        self.wfile.write(b"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: " + str(len(jpg)).encode() + b"\r\n\r\n")
+                        self.wfile.write(jpg + b"\r\n")
+            except Exception:
+                pass
+            finally:
+                p.kill()
+            return
+
+        self.send_json({"error": "not found"}, 404)
+
+    def do_POST(self):
+        length = int(self.headers.get("Content-Length", "0"))
+        data = json.loads(self.rfile.read(length).decode("utf-8") or "{}")
+
+        if self.path == "/api/start":
+            try:
+                self.send_json(start_recording(data))
+            except Exception as exc:
+                self.send_json({"error": str(exc)}, 400)
+            return
+
+        if self.path == "/api/stop":
+            self.send_json(stop_recording(data.get("id")))
+            return
+
+        self.send_json({"error": "not found"}, 404)
+
+def main():
+    print(f"MultiRec Video Server: http://{HOST}:{PORT}")
+    print(f"Output: {OUT_DIR}")
+    print("Modalita: DirectShow reale. Usa NDI Webcam Video per NDI.")
+    ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()
+
+if __name__ == "__main__":
+    main()
